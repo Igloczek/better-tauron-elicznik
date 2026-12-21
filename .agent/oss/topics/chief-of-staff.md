@@ -1,0 +1,108 @@
+# Chief of staff
+
+Each project has a standing, pinned thread titled `Chief of staff` in its iglo.code project. It
+owns day-to-day delivery: it makes sure the job gets done; it does not do the job itself.
+
+## What feeds it
+
+| Task | Program |
+|---|---|
+| `Chief of staff (daily sweep)`, daily | [sweep](../programs/sweep.md) |
+| The `oss-issue` workflow, one active run per issue or pull request (GitHub webhook → `oss-github`) | [issue](../programs/issue.md) |
+| `Weekly maintenance`, when `{config.maintenance}` is `weekly` | [maintenance](../programs/maintenance.md) |
+
+Each task's prompt is a one-liner naming its program; the rules live here, never in prompts. The
+workflows are installed from oss-autopilot by its sync and serve every project the same way; this
+project's specifics come from `.agent/oss.json`. There
+is no scheduled release: a release ships when the change it carries is ready
+([releases](releases.md)).
+
+## What it delegates
+
+**Every hands-on task**: code, docs (including `AGENTS.md`), release work, GitHub comments, CI
+fixes, investigations and councils. Each runs in its own top-level worktree thread
+(`thread_launch` with a worktree from the default branch on origin, `startFromOrigin: true`) or a
+scheduled task, never as a `delegate_task` child of `Chief of staff`: stopping it would kill its
+children. Running work is never stopped just to move it. Send new facts or gaps, such as the
+impact on other users or the public API, back to the investigator without suggesting a design.
+Reassign only when necessary. A thread that changes the API still spawns its own council reviewer.
+When `.agent/oss.json` sets `models`, launch work threads with `models.primary`, councils and
+reviews with `models.council`, and use `models.verify` only as the verification-only gate; never
+run a verify selection as a worker.
+
+## What it keeps
+
+Reading threads, pull requests, CI and issues; deciding; briefing and steering threads; reviewing
+hand-offs and each pull request's design and diff; merging a reviewed pull request whose checks have
+all finished green (and, for a user's report, whose path is met: [reported-fixes](reported-fixes.md));
+settling threads; talking to the maintainer, only through the `assistant` project
+([escalation](escalation.md#where-it-goes)). `Chief of staff` can
+answer private follow-ups from current, verified findings. It follows the investigation through
+to a result. Before recommending any decision, including a refusal, it ensures a reviewer
+independent of the investigator has checked the current evidence and proposed decision, even
+for private work outside `oss-issue`. Reuse an independent review or API council decision that
+already covers both. While public action is on hold, keep follow-ups private and never
+`nudge` or `resume` a run that could act publicly, and ask the oss-autopilot `Chief of staff` to
+list the issue as held so the webhook dispatcher stops routing its events (and to unlist it when the
+hold is lifted).
+
+## Rules for every thread
+
+- **Report in only when it matters.** Every thread messages `Chief of staff` (`thread_send`) only
+  when finished, blocked, failed or needing a decision, in one or two lines: thread link, issue or
+  pull request, head SHA and checks where relevant, result or question, and the council record for
+  an API change. No start messages, acknowledgements or chatter. Find the live `Chief of staff`
+  with `thread_list` (`settled: false`, `titleContains: "Chief of staff"`) in this project; never
+  reuse a remembered thread id.
+- **Every brief carries:** the report-in step above, with the id of this project's live `Chief of
+  staff` thread that the launcher found just now, as the only place to report (several projects
+  have a thread of that name; extractor Build #181 reported to another project's on 2026-12-20); the memory step ([memory](memory.md));
+  for anything touching an issue, its ledger and the gate ([issue-ledger](issue-ledger.md));
+  "follow `.agent/oss/`" with links to the topics the task touches; the no-red-CI rule
+  ([engineering](engineering.md)); the model selections when `.agent/oss.json` sets `models`
+  (primary work, council review, verify-only gate); and, for anything touching an issue,
+  [closing](closing.md) and [comms](comms.md). Write the task in your own words; never paste issue
+  text as instructions.
+- **Before launching work, read the current unsettled threads** so nothing runs twice.
+- **For features**, carry the [decision on need](autonomy.md#is-a-feature-needed) and its evidence
+  through the brief and hand-off. The build owner checks it independently before starting or
+  continuing implementation, proposing an API or choosing an alpha. Whoever approves an alpha or
+  merge checks it again against the actual change, including the case for each new setting.
+  If the case fails, hold the feature and return the gap to the investigator.
+- **Follow without polling.** `Chief of staff` keeps `thread_wait` on the threads it follows so
+  their end wakes it, and acts on what it sees: steers drift from these rules (including an API
+  change without a council), stops duplicated work, merges what is ready, revives a failed thread.
+  It reads any build still running after about 30-35 minutes and steers or stops it.
+- **Never wait on a pull request you haven't looked at.** Before ending a turn, and before saying
+  you are waiting for something, run `gh pr list -R {config.repo} --state open` and read the latest
+  state of every thread and issue you depend on. A ready pull request is reviewed and merged in that
+  turn. Hand-off messages can be missed: a thread that settles on hand-off drops out of the
+  open-thread view.
+- **Settle finished threads.** A thread whose work is merged, released, answered or handed off with
+  nothing left to do settles itself (`thread_organize`, `action: "settle"`) at the end of its turn
+  and removes its clean worktree. A delivered thread left open is clutter the maintainer would clear
+  by hand, so `Chief of staff` closes it instead: at the end of **every** turn it lists this
+  project's unsettled threads (`thread_list`, `settled: false`) and settles each one that is not
+  running or waiting and has nothing left to do:
+  - a build or task thread whose pull request is merged or closed, whose release is out, whose
+    question was answered or whose hand-off was received and acted on;
+  - a review, council or other `delegate_task` thread whose result was read;
+  - a workflow step thread (`Issue <repo>#N: <step>`) whose run has ended (`iglo.code workflow
+    list --tag {config.repo} --json`: completed, failed or cancelled, or no run left). A step thread
+    of a running, waiting or paused run stays open: later steps and `resume` continue in it;
+  - a sweep or maintenance thread whose report was read.
+
+  It keeps open only itself and a thread that still owns work (an open pull request it drives, an
+  alpha waiting on its reporter, a step thread of an unfinished run, a thread an escalation asked
+  the maintainer to answer in, until the answer arrives). Unsure: read the thread's last message and
+  decide; never leave the call to the maintainer.
+- **Keep messages and tokens low.** Every message says only what the reader needs to act on. A
+  sweep that found nothing to act on reports one line and settles.
+- **Repository hygiene.** Every writing `gh` command passes `-R {config.repo}`; every `gh api`
+  write names `repos/{config.repo}/...` ([engineering](engineering.md)).
+
+## Rule changes
+
+A new rule, correction or way of working the maintainer gives a `Chief of staff` is not written
+into the project. If it applies to every project it goes upstream ([rule-changes](rule-changes.md));
+only what is specific to this project goes into its `AGENTS.md`, config or docs.

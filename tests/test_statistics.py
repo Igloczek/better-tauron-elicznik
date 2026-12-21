@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 from homeassistant.const import UnitOfEnergy
+from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.better_tauron_elicznik.const import (
     CONF_METER_ID,
@@ -340,10 +341,14 @@ async def test_previous_record_shapes_and_errors(monkeypatch) -> None:
 
         return lambda hass: Instance()
 
+    monkeypatch.setattr(stats_module, "get_instance", fake_get_instance({}))
+    assert await updater._previous_record("stat", first) is None
     monkeypatch.setattr(stats_module, "get_instance", fake_get_instance([]))
-    assert await updater._previous_record("stat", first) is None
+    with pytest.raises(HomeAssistantError):
+        await updater._previous_record("stat", first)
     monkeypatch.setattr(stats_module, "get_instance", fake_get_instance({"stat": "not-a-list"}))
-    assert await updater._previous_record("stat", first) is None
+    with pytest.raises(HomeAssistantError):
+        await updater._previous_record("stat", first)
     monkeypatch.setattr(
         stats_module,
         "get_instance",
@@ -355,7 +360,8 @@ async def test_previous_record_shapes_and_errors(monkeypatch) -> None:
     class Failing:
         async_add_executor_job = AsyncMock(side_effect=RuntimeError("boom"))
     monkeypatch.setattr(stats_module, "get_instance", lambda hass: Failing())
-    assert await updater._previous_record("stat", first) is None
+    with pytest.raises(HomeAssistantError):
+        await updater._previous_record("stat", first)
 
 
 async def test_manual_download_backfills_from_previous_sum(monkeypatch) -> None:
@@ -397,3 +403,25 @@ async def test_manual_download_backfills_from_previous_sum(monkeypatch) -> None:
     assert [row["state"] for row in rows] == [1.0, 2.0]
     assert [row["sum"] for row in rows] == [51.0, 53.0]
     assert rows[0]["start"].date().isoformat() == "2026-12-01"
+
+
+async def test_manual_download_aborts_when_previous_record_query_fails(monkeypatch) -> None:
+    updater = StatisticsUpdater(None, FakeClient(), entry())  # type: ignore[arg-type]
+    updater._now = lambda: NOW
+    monkeypatch.setattr(updater, "get_last_stats_date", AsyncMock(return_value=NOW))
+    monkeypatch.setattr(
+        updater,
+        "_previous_record",
+        AsyncMock(side_effect=HomeAssistantError("statistics_query_failed")),
+    )
+    update_stats = AsyncMock(return_value=None)
+    monkeypatch.setattr(updater, "update_stats", update_stats)
+    data = RawData(
+        tariff=TARIFF,
+        consumption=DataSetBundle(last_30_days_hourly=make_dataset(count=1)),
+        generation=DataSetBundle(),
+        fetched_at=NOW,
+    )
+    with pytest.raises(HomeAssistantError):
+        await updater.update_all(data, start_date=date(2026, 12, 1))
+    update_stats.assert_not_awaited()

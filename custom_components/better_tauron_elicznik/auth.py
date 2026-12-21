@@ -138,7 +138,10 @@ class TauronAuth:
             if self._throttle_store is None:
                 self._throttle_store = ThrottleStore(self._hass, self._entry_id)
         if self._session_store is not None:
-            self._restored_cookies = await self._session_store.async_load_cookies()
+            loaded = await self._session_store.async_load_cookies()
+            self._restored_cookies = {
+                key: value for key, value in loaded.items() if key.lower() in SESSION_COOKIE_NAMES
+            }
         if self._throttle_store is not None:
             self._throttle = await self._throttle_store.async_load()
 
@@ -384,6 +387,7 @@ class TauronAuth:
             self._restore_cookie_jar()
             valid, _ = await self._async_validate_session()
             if valid:
+                await self._async_save_cookies()
                 return await self._async_select_meter(meter_id)
             await self._async_clear_cookies()
             self.cookies_restored = False

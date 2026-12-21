@@ -17,6 +17,7 @@ from .const import (
     LOGIN_THROTTLE_WINDOW,
     RATE_LIMIT_BACKOFF,
     RATE_LIMIT_BACKOFF_CAP,
+    SESSION_COOKIE_NAMES,
 )
 
 STORAGE_VERSION = 1
@@ -39,6 +40,14 @@ def _bounded_cookies(raw: Any) -> dict[str, str]:
         ):
             cookies[key] = value
     return cookies
+
+
+def _session_cookies(raw: Any) -> dict[str, str]:
+    return {
+        key: value
+        for key, value in _bounded_cookies(raw).items()
+        if key.lower() in SESSION_COOKIE_NAMES
+    }
 
 
 def _parse_dt(value: Any) -> datetime | None:
@@ -78,10 +87,10 @@ class SessionStore:
             return {}
         if not isinstance(stored, dict):
             return {}
-        return _bounded_cookies(stored.get("cookies"))
+        return _session_cookies(stored.get("cookies"))
 
     async def async_save_cookies(self, cookies: dict[str, str]) -> None:
-        await self._store.async_save({"cookies": _bounded_cookies(cookies)})
+        await self._store.async_save({"cookies": _session_cookies(cookies)})
 
     async def async_clear(self) -> None:
         try:
@@ -104,7 +113,7 @@ class LegacySessionStore:
             return {}
         if not isinstance(stored, dict):
             return {}
-        return _bounded_cookies(stored.get("cookies"))
+        return _session_cookies(stored.get("cookies"))
 
 
 @dataclass(slots=True)

@@ -224,12 +224,14 @@ class StatisticsUpdater:
                 {"state", "sum"},
             )
         except Exception:
-            return None
+            raise HomeAssistantError("statistics_query_failed") from None
         if not isinstance(stats, dict):
-            return None
+            raise HomeAssistantError("statistics_query_failed")
         records = stats.get(statistic_id)
-        if not isinstance(records, list):
+        if records is None:
             return None
+        if not isinstance(records, list):
+            raise HomeAssistantError("statistics_query_failed")
         for record in reversed(records):
             if isinstance(record, dict) and record.get("start") is not None:
                 return cast(dict[str, Any], record)

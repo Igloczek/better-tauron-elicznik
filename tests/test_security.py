@@ -475,6 +475,10 @@ async def test_no_secret_redaction_leaks_in_logs_diagnostics_attrs_or_cache(
             stored = json.dumps(raw_store.get("data", {}), default=str)
             for secret in SENTINELS:
                 assert secret not in stored
+        if "_session_data" in key:
+            stored = json.dumps(raw_store.get("data", {}), default=str)
+            assert "oidc-sentinel" not in stored
+            assert "KEYCLOAK_IDENTITY" not in stored
 
     ours = "\n".join(
         record.getMessage()

@@ -48,7 +48,17 @@ def _utcnow_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def _allowed_restore_attrs(attrs: dict[str, Any]) -> dict[str, Any]:
+def _finite_float(value: Any) -> float | None:
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return parsed if math.isfinite(parsed) else None
+
+
+def _allowed_restore_attrs(attrs: Any) -> dict[str, Any]:
+    if not isinstance(attrs, dict):
+        return {}
     restored: dict[str, Any] = {}
     for key, value in attrs.items():
         if not isinstance(key, str) or len(key) > 128:
@@ -60,7 +70,7 @@ def _allowed_restore_attrs(attrs: dict[str, Any]) -> dict[str, Any]:
             if (
                 isinstance(value, (int, float))
                 and not isinstance(value, bool)
-                and math.isfinite(float(value))
+                and _finite_float(value) is not None
             ):
                 restored[key] = value
     return restored
@@ -152,13 +162,9 @@ class TauronEntity(CoordinatorEntity["TauronCoordinator"], SensorEntity, Restore
             and data.get("has_value")
             and data.get("value") is not None
         ):
-            try:
-                parsed_value = float(data["value"])
-                self._value = parsed_value if math.isfinite(parsed_value) else None
-            except (TypeError, ValueError):
-                self._value = None
+            self._value = _finite_float(data["value"])
             if self._value is not None:
-                self._params = _allowed_restore_attrs(dict(data.get("params") or {}))
+                self._params = _allowed_restore_attrs(data.get("params"))
                 self._has_value = True
                 self._stale = True
                 restored_since = data.get("stale_since")
@@ -171,14 +177,11 @@ class TauronEntity(CoordinatorEntity["TauronCoordinator"], SensorEntity, Restore
         last_state = await self.async_get_last_state()
         if last_state is None or last_state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
             return
-        try:
-            value = float(last_state.state)
-        except (TypeError, ValueError):
-            return
-        if not math.isfinite(value):
+        value = _finite_float(last_state.state)
+        if value is None:
             return
         self._value = value
-        self._params = _allowed_restore_attrs(dict(last_state.attributes))
+        self._params = _allowed_restore_attrs(last_state.attributes)
         self._has_value = True
         self._stale = True
         self._stale_since = _utcnow_iso()

@@ -74,9 +74,10 @@ Compared with the original [Tauron AMIplus](https://github.com/PiotrMachowski/Ho
 - **Services.** `better_tauron_elicznik.download_statistics` refills statistics from a date and
   `better_tauron_elicznik.clear_cache` clears the local cache, both for a selected device of this
   integration.
-- **Drop-in import and rollback.** Import from Tauron AMIplus (including legacy
-  `platform: tauron_amiplus` YAML blocks) keeps entity IDs, dashboards, history and statistics;
-  deleting the imported entry gives them back to the original.
+- **Drop-in import and rollback.** Import from Tauron AMIplus keeps entity IDs, dashboards,
+  history and statistics; deleting an imported config entry rolls back to the original. Legacy
+  `platform: tauron_amiplus` YAML blocks are adopted with the same IDs (rollback is one-way, see
+  [FORK.md](FORK.md#legacy-yaml)).
 
 ## Install
 

@@ -46,6 +46,7 @@ from custom_components.better_tauron_elicznik.store import (
     LoginThrottleState,
     SessionStore,
     ThrottleStore,
+    session_store_key,
 )
 from tests.const import COOKIE_NAME, COOKIE_VALUE, METER_ID, PASSWORD, TARIFF, USERNAME
 from tests.fakes import FakeResponse, FakeSession, set_cookie
@@ -263,7 +264,12 @@ async def test_session_restore_skips_login_and_maintenance_preserves_cookies(
     hass, hass_storage
 ) -> None:
     store = SessionStore(hass, "entry-restore")
-    await store.async_save_cookies({COOKIE_NAME: COOKIE_VALUE})
+    key = session_store_key("entry-restore")
+    hass_storage[key] = {
+        "version": 1,
+        "key": key,
+        "data": {"cookies": {COOKIE_NAME: COOKIE_VALUE, "KEYCLOAK_IDENTITY": "oidc-sentinel"}},
+    }
     session = FakeSession()
     seen_cookie: list[str] = []
 
@@ -290,6 +296,8 @@ async def test_session_restore_skips_login_and_maintenance_preserves_cookies(
     assert COOKIE_VALUE in seen_cookie
     assert auth.cookies_restored is True
     assert not any(call[0] == "POST" and "/login" in call[1] for call in session.calls)
+    assert await store.async_load_cookies() == {COOKIE_NAME: COOKIE_VALUE}
+    assert "KEYCLOAK_IDENTITY" not in str(hass_storage[key]["data"])
 
     session2 = FakeSession()
     session2.route(

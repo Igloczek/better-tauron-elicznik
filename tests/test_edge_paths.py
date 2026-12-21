@@ -312,6 +312,9 @@ def test_option_flow_edge_helpers() -> None:
     }
     assert normalize_config_options({})[CONF_SHOW_GENERATION] is False
     assert normalize_config_options({CONF_SHOW_CONFIGURABLE_DATE: "bad"})[CONF_SHOW_CONFIGURABLE_DATE] is None
+    assert normalize_config_options(
+        {CONF_SHOW_GENERATION: True}, {CONF_SHOW_CONFIGURABLE_DATE: "bad"}
+    )[CONF_SHOW_CONFIGURABLE_DATE] is None
     schema = build_options_schema({CONF_SHOW_CONFIGURABLE_DATE: "2026-01-02"})
     assert schema is not None
     raw_schema = build_options_schema({CONF_SHOW_CONFIGURABLE_DATE: "bad"})
@@ -340,14 +343,29 @@ async def test_store_edge_cases(hass: HomeAssistant, monkeypatch: pytest.MonkeyP
     session_store = SessionStore(hass, "edge-session")
     monkeypatch.setattr(session_store._store, "async_load", AsyncMock(side_effect=Exception("bad")))
     assert await session_store.async_load_cookies() == {}
+    monkeypatch.setattr(
+        session_store._store,
+        "async_load",
+        AsyncMock(return_value={"cookies": {COOKIE_NAME: COOKIE_VALUE, "KEYCLOAK_IDENTITY": "oidc"}}),
+    )
+    assert await session_store.async_load_cookies() == {COOKIE_NAME: COOKIE_VALUE}
     monkeypatch.setattr(session_store._store, "async_remove", AsyncMock(side_effect=Exception("bad")))
     monkeypatch.setattr(session_store._store, "async_save", AsyncMock())
+    await session_store.async_save_cookies({COOKIE_NAME: COOKIE_VALUE, "KEYCLOAK_IDENTITY": "oidc"})
+    session_store._store.async_save.assert_awaited_with({"cookies": {COOKIE_NAME: COOKIE_VALUE}})
+    session_store._store.async_save.reset_mock()
     await session_store.async_clear()
     session_store._store.async_save.assert_awaited_once_with({"cookies": {}})
 
     legacy = LegacySessionStore(hass, "edge-legacy")
     monkeypatch.setattr(legacy._store, "async_load", AsyncMock(side_effect=Exception("bad")))
     assert await legacy.async_load_cookies() == {}
+    monkeypatch.setattr(
+        legacy._store,
+        "async_load",
+        AsyncMock(return_value={"cookies": {COOKIE_NAME: COOKIE_VALUE, "KEYCLOAK_IDENTITY": "oidc"}}),
+    )
+    assert await legacy.async_load_cookies() == {COOKIE_NAME: COOKIE_VALUE}
 
     throttle_store = ThrottleStore(hass, "edge-throttle")
     monkeypatch.setattr(throttle_store._store, "async_load", AsyncMock(side_effect=Exception("bad")))
@@ -708,6 +726,10 @@ async def test_entity_edge_paths(hass: HomeAssistant, monkeypatch: pytest.Monkey
         }
     )
     assert attrs == {"zone_consumption": 1.5}
+    assert entity_module._allowed_restore_attrs(
+        {"sum_consumption": 10**400, "zone_consumption": 10**400, "data_range": "2026-12-19"}
+    ) == {"data_range": "2026-12-19"}
+    assert entity_module._allowed_restore_attrs(None) == {}
     with pytest.raises(NotImplementedError):
         entity_module.TauronEntity._apply_coordinator_data(object())  # type: ignore[arg-type]
 
@@ -802,6 +824,34 @@ async def test_entity_edge_paths(hass: HomeAssistant, monkeypatch: pytest.Monkey
     ):
         await sensor_nan._async_restore_last_known_good()
     assert sensor_nan.native_value is None
+    with patch.object(
+        sensor3,
+        "async_get_last_extra_data",
+        AsyncMock(
+            return_value=SimpleNamespace(
+                as_dict=lambda: {"has_value": True, "value": 10**400, "params": []}
+            )
+        ),
+    ), patch.object(sensor3, "async_get_last_state", AsyncMock(return_value=None)):
+        await sensor3._async_restore_last_known_good()
+    assert sensor3.native_value is None
+    with patch.object(
+        sensor3,
+        "async_get_last_extra_data",
+        AsyncMock(
+            return_value=SimpleNamespace(
+                as_dict=lambda: {
+                    "has_value": True,
+                    "value": 1.5,
+                    "params": [],
+                    "stale_since": "2026-12-20T00:00:00+00:00",
+                }
+            )
+        ),
+    ), patch.object(sensor3, "async_get_last_state", AsyncMock(return_value=None)):
+        await sensor3._async_restore_last_known_good()
+    assert sensor3.native_value == 1.5
+    assert sensor3._params == {}
     await coordinator.async_shutdown()
 
 

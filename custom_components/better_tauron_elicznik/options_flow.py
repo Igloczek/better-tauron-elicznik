@@ -69,7 +69,11 @@ def normalize_config_options(
             options[key] = bool(user_input[key])
         elif key not in options:
             options[key] = bool(DEFAULT_OPTIONS.get(key, False))
-    date_value = _date_value(user_input.get(CONF_SHOW_CONFIGURABLE_DATE)) if CONF_SHOW_CONFIGURABLE_DATE in user_input else options.get(CONF_SHOW_CONFIGURABLE_DATE)
+    date_value = _date_value(
+        user_input.get(CONF_SHOW_CONFIGURABLE_DATE)
+        if CONF_SHOW_CONFIGURABLE_DATE in user_input
+        else options.get(CONF_SHOW_CONFIGURABLE_DATE)
+    )
     options[CONF_SHOW_CONFIGURABLE_DATE] = date_value
     if CONF_METER_NAME in user_input:
         options.pop(CONF_METER_NAME, None)

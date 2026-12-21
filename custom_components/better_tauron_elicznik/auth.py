@@ -160,7 +160,8 @@ class TauronAuth:
         current_data = data
         current_params = params
         timeout = ClientTimeout(total=request_timeout, connect=min(10, request_timeout))
-        for redirect_index in range(MAX_REDIRECTS + 1):
+        redirect_index = 0
+        while True:
             try:
                 async with self.session.request(
                     current_method,
@@ -194,6 +195,7 @@ class TauronAuth:
                             current_data = None
                         current = next_url
                         current_params = None
+                        redirect_index += 1
                         continue
                     content_length = headers.get("Content-Length") or headers.get("content-length")
                     if content_length is not None:
@@ -217,7 +219,6 @@ class TauronAuth:
                 raise TauronConnectionError("connection") from None
             except UnicodeError:
                 raise TauronApiError("invalid_encoding") from None
-        raise TauronApiError("too_many_redirects")
 
     def _restore_cookie_jar(self) -> None:
         if not self._restored_cookies:

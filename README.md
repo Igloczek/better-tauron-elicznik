@@ -1,268 +1,311 @@
-[![HACS Default][hacs_shield]][hacs]
-[![GitHub Latest Release][releases_shield]][latest_release]
-[![GitHub All Releases][downloads_total_shield]][releases]
-[![Installations][installations_shield]][releases]<!-- piotrmachowski_support_badges_start -->
-[![Ko-Fi][ko_fi_shield]][ko_fi]
-[![buycoffee.to][buycoffee_to_shield]][buycoffee_to]
-[![PayPal.Me][paypal_me_shield]][paypal_me]
-[![Revolut.Me][revolut_me_shield]][revolut_me]
-<!-- piotrmachowski_support_badges_end -->
+# Better Tauron eLicznik
 
+[![Latest release](https://img.shields.io/github/v/release/Igloczek/better-tauron-elicznik)](https://github.com/Igloczek/better-tauron-elicznik/releases/latest)
+[![Tests](https://github.com/Igloczek/better-tauron-elicznik/actions/workflows/tests.yml/badge.svg)](https://github.com/Igloczek/better-tauron-elicznik/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
+A Home Assistant integration that brings your TAURON eLicznik energy data — consumption, generation
+and balanced values, plus hourly statistics for the Energy dashboard — into Home Assistant. It
+works with TAURON eLicznik meters in Poland and is the modern, compatible replacement for the
+original Tauron AMIplus integration.
 
-[hacs_shield]: https://img.shields.io/static/v1.svg?label=HACS&message=Default&style=popout&color=green&labelColor=41bdf5&logo=HomeAssistantCommunityStore&logoColor=white
-[hacs]: https://hacs.xyz/docs/default_repositories
+[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Igloczek&repository=better-tauron-elicznik&category=integration)
 
-[latest_release]: https://github.com/PiotrMachowski/Home-Assistant-custom-components-Tauron-AMIplus/releases/latest
-[releases_shield]: https://img.shields.io/github/release/PiotrMachowski/Home-Assistant-custom-components-Tauron-AMIplus.svg?style=popout
+Installs alongside the original and keeps your setup, entity IDs and dashboards:
+[switching takes a minute](#coming-from-tauron-amiplus).
 
-[releases]: https://github.com/PiotrMachowski/Home-Assistant-custom-components-Tauron-AMIplus/releases
-[downloads_total_shield]: https://img.shields.io/github/downloads/PiotrMachowski/Home-Assistant-custom-components-Tauron-AMIplus/total
+## Why it's better
 
-[installations_shield]: https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fanalytics.home-assistant.io%2Fcustom_integrations.json&query=%24.tauron_amiplus.total&style=popout&color=41bdf5&label=analytics
+Compared with the original [Tauron AMIplus](https://github.com/PiotrMachowski/Home-Assistant-custom-components-Tauron-AMIplus):
 
+| | Original Tauron AMIplus | Better Tauron eLicznik |
+| --- | :---: | :---: |
+| eLicznik maintenance / HTTP 503 / HTML pages | ❌ treated as empty data, all sensors `unknown` | ✅ last-known-good values kept as `stale`, no forced re-login, explained in Repairs and diagnostics ([upstream #310](https://github.com/PiotrMachowski/Home-Assistant-custom-components-Tauron-AMIplus/issues/310)) |
+| Home Assistant 2026.9 / 2026.12 entity creation | ❌ deprecated `via_device` crashes or blocks entities ([#286](https://github.com/PiotrMachowski/Home-Assistant-custom-components-Tauron-AMIplus/issues/286), [#308](https://github.com/PiotrMachowski/Home-Assistant-custom-components-Tauron-AMIplus/issues/308)) | ✅ no deprecated `via_device`, entities always add |
+| Startup and restarts | ❌ blocks HA startup; re-downloads days after every restart ([#283](https://github.com/PiotrMachowski/Home-Assistant-custom-components-Tauron-AMIplus/issues/283), [#307](https://github.com/PiotrMachowski/Home-Assistant-custom-components-Tauron-AMIplus/issues/307)) | ✅ non-blocking first refresh and persistent daily cache |
+| Login lockout after restarts | ❌ logs in again each restart and can get blocked ([#278](https://github.com/PiotrMachowski/Home-Assistant-custom-components-Tauron-AMIplus/issues/278)) | ✅ validates stored session first; persistent protective throttle and rate-limit backoff |
+| Zone and tariff changes | ❌ `KeyError` crashes on unknown/missing zones, stale tariff ([#261](https://github.com/PiotrMachowski/Home-Assistant-custom-components-Tauron-AMIplus/issues/261), [#273](https://github.com/PiotrMachowski/Home-Assistant-custom-components-Tauron-AMIplus/issues/273), [#300](https://github.com/PiotrMachowski/Home-Assistant-custom-components-Tauron-AMIplus/issues/300)) | ✅ safe zone-name fallback and tariff picked up on the next successful update |
+| Hourly statistics | ❌ `KeyError: 0` on different hour counts, lost autumn DST hour, 29 February crash ([#299](https://github.com/PiotrMachowski/Home-Assistant-custom-components-Tauron-AMIplus/issues/299), [#304](https://github.com/PiotrMachowski/Home-Assistant-custom-components-Tauron-AMIplus/pull/304), [#305](https://github.com/PiotrMachowski/Home-Assistant-custom-components-Tauron-AMIplus/pull/305)) | ✅ pairs hours by `(Date, Hour)`, handles DST fold and 29 February, writes each statistic independently |
+| Daily sensors | ❌ show 0 or a partial previous day until later ([#306](https://github.com/PiotrMachowski/Home-Assistant-custom-components-Tauron-AMIplus/pull/306)) | ✅ use the last complete day, with yesterday fallback |
+| Re-authentication after password change | ❌ ends in "Creates a new entry in a 'reauth' flow" ([#296](https://github.com/PiotrMachowski/Home-Assistant-custom-components-Tauron-AMIplus/issues/296)) | ✅ updates the existing entry and keeps options |
+| Privacy in logs and diagnostics | ⚠️ logged session cookie values and response bodies ([#305](https://github.com/PiotrMachowski/Home-Assistant-custom-components-Tauron-AMIplus/pull/305)) | ✅ secrets, cookies, bodies and meter ID redacted or omitted; diagnostics never call the network |
+| Switching from the original | — | ✅ import keeps entity IDs, dashboards and `tauron_importer` statistics; rollback is supported |
+| Bug reports | ✍️ manual form and logs | 🤖 [let your AI agent prepare it](#reporting-a-problem) |
 
-# Tauron AMIplus sensor
+## Features
 
-This sensor uses unofficial API to get energy usage and generation data from [*TAURON eLicznik*](https://elicznik.tauron-dystrybucja.pl).
+**Keeps working through eLicznik problems**
 
-## Configuration
+- **Maintenance and outage resilience.** When eLicznik returns HTTP 503, a maintenance/consent
+  page or HTML instead of JSON, the integration does not wipe your entities or ask for your
+  password again. It keeps the session cookies and your last good values, marks them `stale`
+  with timestamps and retries in the background.
+- **Session and login protection.** The stored eLicznik session is validated before logging in.
+  After 3 login POSTs in 10 minutes the integration pauses logins for 30 minutes (persisted
+  across restarts); HTTP 429/rate limits back off exponentially up to 4 hours and reset on
+  success. Interactive setup and re-authentication are exempt.
+- **Persistent daily cache.** Downloaded complete days are stored in Home Assistant storage per
+  meter, survive restarts and are pruned according to the sensor options you enable. Clearing
+  the cache is one action away.
 
-### Config flow (recommended)
+**Clear, actionable problems in Home Assistant**
 
-To configure this integration go to: _Configuration_ -> _Integrations_ -> _Add integration_ -> _Tauron AMIplus_.
+- **Repairs.** Non-fixable Repairs issues explain `api_unavailable`, `rate_limited`,
+  `statistics_failed`, `statistics_conflict`, `original_conflict`, `original_left` and
+  `yaml_block` in English and Polish, and clear when the cause is gone.
+- **Safe re-authentication.** Password changes use Home Assistant's reauth flow and update the
+  existing entry without losing options or entities.
+- **Redacted diagnostics.** **Download diagnostics** reports versions, tariff, non-secret
+  options, health counters, cache summary, active Repairs and per-endpoint status/content
+  type/signature — never passwords, usernames, cookies, session data, meter ID or response
+  bodies. It does not call the network.
 
-You can also use following [My Home Assistant](http://my.home-assistant.io/) link:
+**Your data and your setup**
 
-[![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=tauron_amiplus)
+- **Upstream entity set, unchanged names.** Creates the same sensors as Tauron AMIplus:
+  current consumption reading, daily/monthly/yearly/12-month/configurable consumption and
+  generation, balanced daily/monthly/yearly/12-month/configurable values, and the current
+  generation reading — controlled by the same option keys and defaults. No new entities or
+  options are added in 0.1.0.
+- **Statistics for the Energy dashboard.** With **Store hourly statistics** enabled (default),
+  hourly consumption, generation and balanced series are written to long-term statistics under
+  the `tauron_importer` domain with the same IDs, zone suffixes and unit as before, so existing
+  Energy dashboard history continues.
+- **Services.** `better_tauron_elicznik.download_statistics` refills statistics from a date and
+  `better_tauron_elicznik.clear_cache` clears the local cache, both for a selected device of this
+  integration.
+- **Drop-in import and rollback.** Import from Tauron AMIplus (including legacy
+  `platform: tauron_amiplus` YAML blocks) keeps entity IDs, dashboards, history and statistics;
+  deleting the imported entry gives them back to the original.
 
-### Manual - yaml
+## Install
 
+Requires Home Assistant 2026.9 or newer.
+
+[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Igloczek&repository=better-tauron-elicznik&category=integration)
+
+The button opens this repository in the Marketplace (Home Assistant 2026.11 and newer) or in HACS
+(older versions) and offers to add it. If it doesn't open, follow the steps for your setup.
 
 <details>
-<summary>Warning: yaml configuration is no longer recommended</summary>
+<summary><b>Marketplace</b> (Home Assistant 2026.11 and newer)</summary>
 
-
-**Warning:** Not all features are available when using yaml configuration
-
-| Key                   | Type     | Required | Default          | Description                                                                    |
-|-----------------------|----------|----------|------------------|--------------------------------------------------------------------------------|
-| `name`                | `string` | `False`  | `Tauron AMIPlus` | Name of sensor                                                                 |
-| `username`            | `string` | `True`   | -                | Username used to login at [*eLicznik*](https://elicznik.tauron-dystrybucja.pl) |
-| `password`            | `string` | `True`   | -                | Password used to login at [*eLicznik*](https://elicznik.tauron-dystrybucja.pl) |
-| `energy_meter_id`     | `string` | `True`   | -                | ID of energy meter                                                             |
-| `monitored_variables` | `list`   | `True`   | -                | List of variables to monitor                                                   |
-
-#### Possible monitored conditions
-
-| Key                          | Description                                      |
-|------------------------------|--------------------------------------------------| 
-| `consumption_reading`        | Current consumption reading of a meter           |
-| `consumption_daily`          | Daily energy consumption **(for previous day!)** |
-| `consumption_monthly`        | Monthly energy consumption                       |
-| `consumption_yearly`         | Yearly energy consumption                        |
-| `consumption_last_12_months` | Total energy consumption for last 12 months      |
-| `generation_reading`         | Current generation reading of a meter            |
-| `generation_daily`           | Daily energy generation **(for previous day!)**  |
-| `generation_monthly`         | Monthly energy generation                        |
-| `generation_yearly`          | Yearly energy generation                         |
-| `generation_last_12_months`  | Total energy generation for last 12 months       |
-| `balanced_daily`             | Daily balance **(for previous day!)**            |
-| `balanced_monthly`           | Monthly balance                                  |
-| `balanced_yearly`            | Yearly balance                                   |
-| `balanced_last_12_months`    | Balance for last 12 months                       |
-
-#### Example usage
-
-```
-sensor:
-  - platform: tauron_amiplus
-    name: Tauron AMIPlus
-    username: !secret tauron_amiplus.username
-    password: !secret tauron_amiplus.password
-    energy_meter_id: !secret tauron_amiplus.energy_meter_id
-    monitored_variables:
-      - consumption_reading
-      - consumption_daily
-      - consumption_monthly
-      - consumption_yearly
-      - consumption_last_12_months
-      - generation_reading
-      - generation_daily
-      - generation_monthly
-      - generation_yearly
-      - generation_last_12_months
-      - balanced_daily
-      - balanced_monthly
-      - balanced_yearly
-      - balanced_last_12_months
-```
-
-
+1. Open **Settings → Marketplace** and accept the first-run warning.
+2. **Connect GitHub** when asked. A custom repository can't be added without an account.
+3. Add `https://github.com/Igloczek/better-tauron-elicznik` as an **Integration** and install
+   it.
+4. Restart Home Assistant.
 </details>
 
+<details>
+<summary><b>HACS</b> (older Home Assistant)</summary>
 
-## Installation
+1. Open HACS → three-dot menu (⋮) → **Custom repositories**.
+2. Add `https://github.com/Igloczek/better-tauron-elicznik` with type **Integration**.
+3. Search for **Better Tauron eLicznik**, download it and restart Home Assistant.
+</details>
 
+<details>
+<summary><b>Manual</b></summary>
 
-<table><tr><th>Since v2.3.0 this integration requires Home Assistant version 2022.12 or latter</th></tr></table>
-<table><tr><th>Since v2.4.8 this integration might cause slow starts of Home Assistant</th></tr></table>
+Download [`better_tauron_elicznik.zip`](https://github.com/Igloczek/better-tauron-elicznik/releases/latest/download/better_tauron_elicznik.zip)
+and extract it into `config/custom_components/better_tauron_elicznik`:
 
-
-### Using [HACS](https://hacs.xyz/) (recommended)
-
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=PiotrMachowski&repository=Home-Assistant-custom-components-Tauron-AMIplus&category=integration)
-
-* In _Integrations_ section add repository "Tauron AMIplus"
-* Install added repository
- 
-### Manual
-
-Download [*tauron_amiplus.zip*](https://github.com/PiotrMachowski/Home-Assistant-custom-components-Tauron-AMIplus/releases/latest/download/tauron_amiplus.zip) and extract its contents to `config/custom_components/tauron_amiplus` directory:
 ```bash
-mkdir -p custom_components/tauron_amiplus
-cd custom_components/tauron_amiplus
-wget https://github.com/PiotrMachowski/Home-Assistant-custom-components-Tauron-AMIplus/releases/latest/download/tauron_amiplus.zip
-unzip tauron_amiplus.zip
-rm tauron_amiplus.zip
+mkdir -p custom_components/better_tauron_elicznik
+cd custom_components/better_tauron_elicznik
+wget https://github.com/Igloczek/better-tauron-elicznik/releases/latest/download/better_tauron_elicznik.zip
+unzip better_tauron_elicznik.zip
+rm better_tauron_elicznik.zip
 ```
 
-Then restart Home Assistant before applying configuration file changes.
+Restart Home Assistant afterwards.
+</details>
 
-## FAQ
+## Setup
 
-* **How to display hourly data in Energy dashboard?**
+1. Go to **Settings → Devices & services → Add integration** and pick **Better Tauron eLicznik**.
+2. Choose **Manual setup** (or **Import from Tauron AMIplus** / **Import a legacy YAML meter**
+   if the menu offers them — see [Coming from Tauron AMIplus](#coming-from-tauron-amiplus)).
+3. Enter the username and password you use at
+   [eLicznik](https://elicznik.tauron-dystrybucja.pl). The integration logs in once, lists your
+   meters and detects the tariff.
+4. Pick your energy meter. The config entry is created with unique ID = meter ID and title
+   `eLicznik <meter name>`.
+5. Set the meter name shown in Home Assistant and the options you want, then finish and restart
+   Home Assistant if it asks.
 
-  To show hourly data in Energy dashboard you have to use `tauron_importer` statistics instead of entities.
+The entry stores the upstream config keys (`username`, `password`, `energy_meter_id`,
+`energy_meter_name`, `tariff`). Credentials are never shown in diagnostics, logs or the options
+UI; changing the password later opens Home Assistant's re-authentication flow.
 
-* **Why there are missing days in statistics/Energy dashboard?**
+### Options
 
-  Such gaps appear when there are missing values in hourly readings for this day.
-  You can confirm it using [eLicznik website](https://elicznik.tauron-dystrybucja.pl).
-  
-* **How to fix missing data in statistics/Energy dashboard?**
+Options keep the upstream keys, defaults and meaning:
 
-  Once the data appears on [eLicznik website](https://elicznik.tauron-dystrybucja.pl) can fill such gaps using `tauron_amiplus.download_statistics` service.
+| Option | Key | Default | What it does |
+| --- | --- | --- | --- |
+| Enable energy generation sensors and data | `show_generation_sensors` | off | Creates generation and balanced generation-dependent sensors and downloads generation data |
+| Enable hourly balanced consumption/generation sensors | `show_balanced_sensors` | off | Creates balanced daily/monthly/yearly sensors from paired consumption and generation hours |
+| Enable balanced sensors for the current year | `show_balanced_year_sensors` | off | Adds the yearly hourly balanced range used for yearly/current-year calculations |
+| Enable last 12 months sensors | `show_12_months_sensors` | off | Creates last-12-months consumption/generation/balance sensors and caches 12 months of hourly data |
+| Enable sensors for a configurable start date | `show_configurable_sensors` | off | Creates configurable-range consumption/generation/balance sensors from the start date below |
+| Start date for configurable sensors | `show_configurable_sensors_date` | none | Required when configurable sensors are enabled; format `YYYY-MM-DD` (legacy `DD.MM.YYYY` is also parsed) |
+| Store hourly statistics for the Energy dashboard | `store_statistics` | on | Writes hourly consumption/generation/balanced series to `tauron_importer` long-term statistics |
 
-* **When does this integration update data?**
+Options can be changed later under **Settings → Devices & services → Better Tauron eLicznik →
+Configure**; the entry reloads, and changing an option re-downloads only what is needed from the
+cache.
 
-  This integration logs in and downloads data from eLicznik website every 8.5h.
-  This timer is restarted after: HA restart, integration reload, configuration change.
-  Additionally, a new pack of data is freshly downloaded when user retrieves diagnostics data.
+## Coming from Tauron AMIplus
 
-* **How to get energy meter id?**
-  
-  To find out value for `energy_meter_id` follow [these steps](https://github.com/PiotrMachowski/Home-Assistant-custom-components-Tauron-AMIplus/issues/105#issuecomment-1413675239).
-  
-* **How to calculate available energy as a prosument?**
+Better Tauron eLicznik installs side by side with the original — nothing is overwritten or
+deleted. Your original `tauron_amiplus` files, entry data, options and session stay untouched.
 
-  To calculate available energy you can use following config:
-  ```yaml
-  input_number:
-    initial_energy_bank:
-      min: 0
-      max: 100000000
-      step: 1
-      mode: box
-  template:
-    - sensor:
-        - name: Tauron energy bank
-          state_class: total
-          device_class: energy
-          unique_id: tauron_energy_bank
-          icon: mdi:home-battery-outline
-          state: "{{ (states('input_number.initial_energy_bank') | float(0) + states('sensor.tauron_amiplus_123_yearly_energy_generation') | float(0) * 0.8 - states('sensor.tauron_amiplus_123_yearly_energy_consumption') | float(0)) | round(3) }}"
-          unit_of_measurement: "kWh"
-          availability: "{{ states('sensor.tauron_amiplus_123_yearly_energy_generation') | is_number and states('sensor.tauron_amiplus_123_yearly_energy_consumption') | is_number }}"
-  ```
+1. [Install](#install) **Better Tauron eLicznik** alongside the original and restart Home
+   Assistant.
+2. Open **Settings → Devices & services → Add integration → Better Tauron eLicznik** and pick
+   **Import from Tauron AMIplus** (or choose the original entry under **Discovered**). Select the
+   entry and confirm the step that says the original will be disabled.
+3. The import copies the entry's data, options and stored eLicznik session — no new login and no
+   reconfiguration — then disables the original entry (`disabled_by=user`) and moves its device
+   and entities here. Entity IDs, unique IDs, dashboards, automations, history and
+   `tauron_importer` statistics keep working.
+4. If an old YAML block is still in your configuration (`sensor: - platform: tauron_amiplus`),
+   choose **Import a legacy YAML meter** or follow the **Repairs** issue: it shows the redacted
+   file, line and block to remove. Delete that block and restart Home Assistant; legacy entity
+   IDs and unique IDs are moved to this integration once the old platform is no longer loaded.
+   If a target unique ID already exists here, the new entry's entity wins and the old YAML entity
+   is skipped.
+5. Only after you verify everything works in **Settings → Repairs**, delete the disabled Tauron
+   AMIplus entry and uninstall the old integration. Deleting our imported entry instead rolls
+   back: the device and entities return to the disabled original entry with their IDs preserved
+   and the original is re-enabled if it is still installed. Re-enabling the original while this
+   integration also covers the meter raises an `original_conflict` Repairs issue and pauses
+   statistics writing until only one entry is active.
 
+Only one integration may write `tauron_importer` statistics per meter. While an enabled original
+entry, an active legacy YAML block or a second Better Tauron eLicznik entry covers the same
+meter, statistics writes are skipped and a `statistics_conflict` Repairs issue explains how to
+resolve it.
 
-<!-- piotrmachowski_support_links_start -->
+## Energy dashboard and statistics
 
-## Support
+With **Store hourly statistics** enabled, Better Tauron eLicznik writes hourly consumption,
+generation and balanced energy to Home Assistant long-term statistics under the `tauron_importer`
+domain. Statistic IDs, zone suffixes and metadata stay compatible with Tauron AMIplus:
 
-If you want to support my work with a donation you can use one of the following platforms:
+- `tauron_importer:<meter_id>_consumption` / `_generation` and their hourly/balanced variants;
+- per-zone IDs use the `_zone_<zone_id>` suffix, with the zone name from the eLicznik response
+  (or a safe fallback when a response lacks a zone name);
+- unit kWh, `unit_class: energy`, and the metadata name keeps the `Tauron AMIplus` prefix so
+  existing Energy dashboard references keep their history.
 
-<table>
-  <tr>
-    <th>Platform</th>
-    <th>Payment methods</th>
-    <th>Link</th>
-    <th>Comment</th>
-  </tr>
-  <tr>
-    <td>Ko-fi</td>
-    <td>
-      <li>PayPal</li>
-      <li>Credit card</li>
-    </td>
-    <td>
-      <a href='https://ko-fi.com/piotrmachowski' target='_blank'><img height='35px' src='https://storage.ko-fi.com/cdn/kofi6.png?v=6' border='0' alt='Buy Me a Coffee at ko-fi.com' />
-    </td>
-    <td>
-      <li>No fees</li>
-      <li>Single or monthly payment</li>
-    </td>
-  </tr>
-  <tr>
-    <td>buycoffee.to</td>
-    <td>
-      <li>BLIK</li>
-      <li>Bank transfer</li>
-    </td>
-    <td>
-      <a href="https://buycoffee.to/piotrmachowski" target="_blank"><img src="https://buycoffee.to/btn/buycoffeeto-btn-primary.svg" height="35px" alt="Postaw mi kawę na buycoffee.to"></a>
-    </td>
-    <td></td>
-  </tr>
-  <tr>
-    <td>PayPal</td>
-    <td>
-      <li>PayPal</li>
-    </td>
-    <td>
-      <a href="https://paypal.me/PiMachowski" target="_blank"><img src="https://www.paypalobjects.com/webstatic/mktg/logo/pp_cc_mark_37x23.jpg" border="0" alt="PayPal Logo" height="35px" style="height: auto !important;width: auto !important;"></a>
-    </td>
-    <td>
-      <li>No fees</li>
-    </td>
-  </tr>
-  <tr>
-    <td>Revolut</td>
-    <td>
-      <li>Revolut</li>
-      <li>Credit Card</li>
-    </td>
-    <td>
-      <a href="https://revolut.me/314ma" target="_blank"><img src="https://assets.revolut.com/assets/favicons/favicon-32x32.png" height="32px" alt="Revolut"></a>
-    </td>
-    <td>
-      <li>No fees</li>
-    </td>
-  </tr>
-</table>
+Use the long-term statistics (not the daily sensor entities) for hourly Energy dashboard data.
+Missing hours for a day on the eLicznik website remain gaps; once the data appears there, refill
+it with the service below. Balanced statistics include only hours present in both consumption and
+generation; unpaired hours are excluded and counted in diagnostics. Autumn DST repeated hours,
+29 February ranges and null `EC` values are handled.
 
-### Powered by
-[![PyCharm logo.](https://resources.jetbrains.com/storage/products/company/brand/logos/jetbrains.svg)](https://jb.gg/OpenSourceSupport)
+Two actions are available in **Developer tools → Actions** (or **Settings → Devices & services →
+Better Tauron eLicznik**):
 
+| Action | Fields | Description |
+| --- | --- | --- |
+| `better_tauron_elicznik.download_statistics` | `device_id` (device selector), `start_date` (date) | Fetches hourly data from `start_date` onwards and writes hours not yet present in long-term statistics for that meter |
+| `better_tauron_elicznik.clear_cache` | `device_id` (device selector) | Clears the in-memory and persistent daily data cache for that meter |
 
-[ko_fi_shield]: https://img.shields.io/static/v1.svg?label=%20&message=Ko-Fi&color=F16061&logo=ko-fi&logoColor=white
+Both actions validate that the device belongs to this integration and raise a clear validation
+error otherwise. The services live only under the new `better_tauron_elicznik` domain; the
+original integration's old-domain services are not shadowed.
 
-[ko_fi]: https://ko-fi.com/piotrmachowski
+## Supported tariffs
 
-[buycoffee_to_shield]: https://shields.io/badge/buycoffee.to-white?style=flat&labelColor=white&logo=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABhmlDQ1BJQ0MgcHJvZmlsZQAAKJF9kT1Iw1AUhU9TpaIVh1YQcchQnayIijhKFYtgobQVWnUweemP0KQhSXFxFFwLDv4sVh1cnHV1cBUEwR8QVxcnRRcp8b6k0CLGC4/3cd49h/fuA4R6malmxzigapaRisfEbG5FDLzChxB6MIZ+iZl6Ir2QgWd93VM31V2UZ3n3/Vm9St5kgE8knmW6YRGvE09vWjrnfeIwK0kK8TnxqEEXJH7kuuzyG+eiwwLPDBuZ1BxxmFgstrHcxqxkqMRTxBFF1ShfyLqscN7irJarrHlP/sJgXltOc53WEOJYRAJJiJBRxQbKsBClXSPFRIrOYx7+QcefJJdMrg0wcsyjAhWS4wf/g9+zNQuTE25SMAZ0vtj2xzAQ2AUaNdv+PrbtxgngfwautJa/UgdmPkmvtbTIEdC3DVxctzR5D7jcAQaedMmQHMlPSygUgPcz+qYcELoFulfduTXPcfoAZGhWSzfAwSEwUqTsNY93d7XP7d+e5vx+AIahcq//o+yoAAAABmJLR0QA/wD/AP+gvaeTAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAB3RJTUUH5wETCy4vFNqLzwAAAVpJREFUOMvd0rFLVXEYxvHPOedKJnKJhrDLuUFREULE7YDCMYj+AydpsCWiaKu29hZxiP4Al4aWwC1EdFI4Q3hqEmkIBI8ZChWXKNLLvS0/Qcza84V3enm/7/s878t/HxGkeTaIGziP+EB918nawu7Dq1d0e1+2J2bepnk2jFEUVVF+qKV51o9neBCaugfge70keoxxUbSWjrQ+4SUyzKZ5NlnDZdzGG7w4DIh+dtZEFntDA98l8S0MYwctNGrYz9WqKJePFLq80g5Sr+EHlnATp+NA+4qLaZ7FfzMrzbMBjGEdq8GrJMZnvAvFC/8wfAwjWMQ8XmMzaW9sdevNRgd3MFhvNpbaG1u/Dk2/hOc4gadVUa7Um425qii/7Z+xH9O4jwW8Cqv24Tru4hyeVEU588cfBMgpPMI9nMFe0BkFzVOYrYqycyQgQJLwTC2cDZCPeF8V5Y7jGb8BUpRicy7OU5MAAAAASUVORK5CYII=
+Works with meters on TAURON eLicznik in Poland, including single-zone **G11** and multi-zone
+**G12**, **G12W** and **G13** tariffs. The tariff is detected during setup and stored with the
+entry; when eLicznik reports a different tariff on a successful update, sensor `tariff`
+attributes and the device software version update automatically.
 
-[buycoffee_to]: https://buycoffee.to/piotrmachowski
+Dynamic hourly tariffs, invoice/billing calculations, virtual energy-bank/prosument ratio and
+cost statistics are not part of 0.1.0; see [ROADMAP.md](ROADMAP.md#feature-requests-kept).
 
-[buy_me_a_coffee_shield]: https://img.shields.io/static/v1.svg?label=%20&message=Buy%20me%20a%20coffee&color=6f4e37&logo=buy%20me%20a%20coffee&logoColor=white
+## Reporting a problem
 
-[buy_me_a_coffee]: https://www.buymeacoffee.com/PiotrMachowski
+Let an AI agent prepare it. Describe the problem to your agent and it reads diagnostics,
+Repairs and relevant log lines with your permission, removes all private data, shows you the
+report for approval, and only then helps post it. Agent-prepared reports are labelled
+`agent-report`.
 
-[paypal_me_shield]: https://img.shields.io/static/v1.svg?label=%20&message=PayPal.Me&logo=paypal
+Give your agent this instruction, with your problem at the end:
 
-[paypal_me]: https://paypal.me/PiMachowski
+```text
+Read https://raw.githubusercontent.com/Igloczek/better-tauron-elicznik/master/.agents/skills/report-problem/SKILL.md
+and follow it to report this problem with my TAURON eLicznik integration:
 
-[revolut_me_shield]: https://img.shields.io/static/v1.svg?label=%20&message=Revolut&logo=revolut
+<what is wrong, e.g. "all sensors are stale since the eLicznik 503 maintenance page appeared">
+```
 
-[revolut_me]: https://revolut.me/314ma
-<!-- piotrmachowski_support_links_end -->
+The agent asks once for temporary read-only Home Assistant access (or an already-redacted
+diagnostics file), never changes anything, and never posts until you approve the rendered report.
+The instruction is the [`report-problem` skill](.agents/skills/report-problem/SKILL.md); the
+[step-by-step guide](docs/report-a-problem.md) explains what leaves your computer and the
+redaction list. It never includes your password, username/email, cookies (`PHPSESSID`,
+`ASP.NET_SessionId`), verification tokens, storage session data, meter ID or meter name, private
+IPs/paths or consumption history.
+
+No agent? Use the
+[bug form](https://github.com/Igloczek/better-tauron-elicznik/issues/new?template=bug_report.yml)
+and attach your diagnostics (**Settings → Devices & services → Better Tauron eLicznik → ⋮ →
+Download diagnostics** — credentials, cookies, tokens and meter ID are removed automatically).
+
+<details>
+<summary><b>How to capture a debug log manually</b></summary>
+
+1. Open **Settings → Devices & services → Better Tauron eLicznik** and click **Enable debug
+   logging**.
+2. Reproduce the problem, then click **Disable debug logging** to download the log file.
+
+Alternatively, add this to `configuration.yaml`:
+
+```yaml
+logger:
+  default: info
+  logs:
+    custom_components.better_tauron_elicznik: debug
+```
+
+Even though this integration redacts secrets, review any debug log before posting and remove
+passwords, cookies, verification tokens, meter IDs, email addresses and consumption values.
+</details>
+
+## Documentation
+
+| Topic | Where |
+| --- | --- |
+| Frequently asked questions (update, test builds, rollback, diagnostics, migration, maintenance, tariffs, statistics, upstream) | [docs/FAQ.md](docs/FAQ.md) (generated from `.agent/oss.json`) |
+| Reporting a problem | [docs/report-a-problem.md](docs/report-a-problem.md) |
+| How the integration works | [docs/architecture.md](docs/architecture.md) |
+| Release notes | [CHANGELOG.md](CHANGELOG.md) |
+| What is planned | [ROADMAP.md](ROADMAP.md) |
+| Differences from upstream and compatibility promise | [FORK.md](FORK.md) |
+| Upstream issue and PR triage | [TRIAGE.md](TRIAGE.md) |
+| Releasing | [RELEASING.md](RELEASING.md) |
+| Contributing | [CONTRIBUTING.md](CONTRIBUTING.md) |
+
+## Contributing
+
+Pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers development setup, local
+checks (`scripts/verify --changed`, `scripts/verify --ci`, `scripts/guard`), tests on both Home
+Assistant legs, and the Bun + TypeScript script rule; [AGENTS.md](AGENTS.md) holds the full
+project map and agent workflow.
+
+## Credits and license
+
+Originally created by [Piotr Machowski](https://github.com/PiotrMachowski) as
+[Tauron AMIplus](https://github.com/PiotrMachowski/Home-Assistant-custom-components-Tauron-AMIplus),
+with contributions from its community and from reporters who shared diagnostics and fixes in the
+upstream issues and pull requests credited in [CHANGELOG.md](CHANGELOG.md) and
+[TRIAGE.md](TRIAGE.md). Maintained as a fork by [Igloczek](https://github.com/Igloczek).
+
+This project is not affiliated with TAURON Dystrybucja and uses the eLicznik website interface
+at your own risk. Released under the [MIT license](LICENSE).

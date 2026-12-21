@@ -108,6 +108,8 @@ from custom_components.better_tauron_elicznik.options_flow import (
 )
 from custom_components.better_tauron_elicznik.parsing import (
     YamlBlock,
+    classify_response,
+    looks_like_login_page,
     _float_or_none,
     _has_data,
     _synthesize_entries,
@@ -141,11 +143,12 @@ from tests.const import (
     TARIFF,
     USERNAME,
 )
-from tests.fakes import FakeResponse, FakeSession
+from tests.fakes import FakeResponse, FakeSession, set_cookie
 from tests.harness import MockConfigEntry
 from tests.helpers import (
     LOGIN_HTML,
     LOGIN_MAINTENANCE_HTML,
+    meter_page,
     reading_payload,
 )
 
@@ -458,6 +461,45 @@ async def test_auth_session_close_and_request_edges() -> None:
     assert info.value.reason == "invalid_encoding"
 
 
+def test_login_page_detection_is_marker_based(monkeypatch: pytest.MonkeyPatch) -> None:
+    dashboard = (
+        '<html><body><form action="https://elicznik.tauron-dystrybucja.pl/zmiana-hasla" method="post">'
+        '<input name="password" type="password"></form><p>Login settings</p></body></html>'
+    )
+    assert looks_like_login_page(dashboard) is False
+    assert classify_response(200, "text/html", dashboard, CONST_URL_SERVICE) != "login_html"
+    assert looks_like_login_page('<form action="/realms/ext/login-actions/authenticate"><input type="password"></form>') is True
+    assert looks_like_login_page(
+        '<form action="https://logowanie.tauron.pl/realms/ext/protocol/openid-connect/auth"><input type="password"></form>'
+    ) is True
+    assert looks_like_login_page('<div id="kc-feedback-text">Invalid credentials</div>') is True
+    assert looks_like_login_page('<form action="https://[::1"><input type="password"></form>') is False
+    assert looks_like_login_page('<form action="/auth/login"><input type="password"></form>') is True
+    assert looks_like_login_page('<form><p>no password</p></form>') is False
+    monkeypatch.setattr(parsing._LoginFormParser, "feed", lambda self, data: (_ for _ in ()).throw(RuntimeError("bad")))
+    assert looks_like_login_page('<form action="/login"><input type="password"></form>') is False
+
+
+async def test_login_success_with_password_form_on_dashboard_is_not_auth_error() -> None:
+    session = FakeSession()
+    session.route("GET", lambda url: url.path == "/login", FakeResponse(text=LOGIN_HTML))
+    session.route(
+        "POST",
+        lambda url: url.path == "/realms/ext/login-act",
+        lambda m, u, d, s: (
+            set_cookie(s, COOKIE_NAME, COOKIE_VALUE, str(u)),
+            FakeResponse(
+                text=meter_page()
+                + '<form action="/zmiana-hasla"><input type="password" name="new_password"></form>'
+                + "<p>login preferences</p>"
+            ),
+        )[1],
+    )
+    auth = TauronAuth(None, USERNAME, PASSWORD, session=session)  # type: ignore[arg-type]
+    meters = await auth.async_discover_meters()
+    assert [meter.meter_id for meter in meters] == [METER_ID, "3333_4444"]
+
+
 async def test_auth_maintenance_and_login_error_branches() -> None:
     # Session validation 429 and HTTP 500
     for status, expected in ((429, TauronRateLimitError), (500, TauronApiError)):
@@ -629,7 +671,11 @@ async def test_entity_edge_paths(hass: HomeAssistant, monkeypatch: pytest.Monkey
         "value": 1.0,
         "params": {"a": 1},
         "has_value": True,
+        "stale_since": None,
     }
+    assert entity_module.TauronStoredExtraData(1.0, {}, True, "2026-12-20T00:00:00+00:00").as_dict()[
+        "stale_since"
+    ] == "2026-12-20T00:00:00+00:00"
     attrs = entity_module._allowed_restore_attrs(
         {
             1: "x",
@@ -666,6 +712,24 @@ async def test_entity_edge_paths(hass: HomeAssistant, monkeypatch: pytest.Monkey
         sensor2.coordinator.data = None
         await sensor2.async_added_to_hass()
     assert sensor2.native_value is None
+
+    coordinator.data = raw_data()
+    coordinator.data = None
+    sensor_keep = sensor_module.TauronSensor(coordinator, TYPE_CONSUMPTION_DAILY, "Daily", None)
+    sensor_keep.hass = hass
+    sensor_keep.entity_id = "sensor.edge_daily_keep"
+    with patch.object(
+        sensor_keep,
+        "async_get_last_extra_data",
+        AsyncMock(
+            return_value=entity_module.TauronStoredExtraData(
+                5.0, {"data_range": "2026-12-19"}, True, "2026-12-20T01:02:03+00:00"
+            )
+        ),
+    ):
+        await sensor_keep.async_added_to_hass()
+    assert sensor_keep._stale_since == "2026-12-20T01:02:03+00:00"
+    assert sensor_keep.extra_restore_state_data.as_dict()["stale_since"] == "2026-12-20T01:02:03+00:00"
 
     coordinator.data = raw_data()
     sensor_err = sensor_module.TauronSensor(coordinator, TYPE_CONSUMPTION_DAILY, "Daily", None)
@@ -749,11 +813,6 @@ async def test_diagnostics_integration_lookup_error(hass: HomeAssistant, monkeyp
 async def test_services_edge_paths(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
     entry = make_entry()
     entry.add_to_hass(hass)
-    device = dr.async_get(hass).async_get_or_create(
-        config_entry_id=entry.entry_id,
-        identifiers={(DOMAIN, METER_ID)},
-        name="Meter",
-    )
     other_entry = MockConfigEntry(domain="other_domain", data={}, title="Other")
     other_entry.add_to_hass(hass)
     other_device = dr.async_get(hass).async_get_or_create(
@@ -761,7 +820,15 @@ async def test_services_edge_paths(hass: HomeAssistant, monkeypatch: pytest.Monk
         identifiers={("other", "x")},
         name="Other",
     )
+    monkeypatch.setattr(TauronClient, "async_fetch", AsyncMock(return_value=raw_data()))
     assert await integration.async_setup(hass, {})
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={(DOMAIN, METER_ID)},
+        name="Meter",
+    )
     with pytest.raises(ServiceValidationError):
         await services.async_handle_download_statistics(hass, SimpleNamespace(data={"device_id": other_device.id, "start_date": "2026-12-01"}))  # type: ignore[arg-type]
 
@@ -783,6 +850,29 @@ async def test_services_edge_paths(hass: HomeAssistant, monkeypatch: pytest.Monk
     with pytest.raises(HomeAssistantError):
         await services.async_handle_download_statistics(
             hass, SimpleNamespace(data={"device_id": device.id, "start_date": date(2026, 12, 1)})  # type: ignore[arg-type]
+        )
+
+    unloaded = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="unloaded_meter",
+        data={**ENTRY_DATA, CONF_METER_ID: "unloaded_meter"},
+        options=dict(DEFAULT_OPTIONS),
+        title="Unloaded",
+    )
+    unloaded.add_to_hass(hass)
+    unloaded_device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=unloaded.entry_id,
+        identifiers={(DOMAIN, "unloaded_meter")},
+        name="Unloaded meter",
+    )
+    with pytest.raises(ServiceValidationError):
+        await services.async_handle_download_statistics(
+            hass,
+            SimpleNamespace(data={"device_id": unloaded_device.id, "start_date": date(2026, 12, 1)}),  # type: ignore[arg-type]
+        )
+    with pytest.raises(ServiceValidationError):
+        await services.async_handle_clear_cache(
+            hass, SimpleNamespace(data={"device_id": unloaded_device.id})  # type: ignore[arg-type]
         )
 
     services.async_unregister_services(hass)

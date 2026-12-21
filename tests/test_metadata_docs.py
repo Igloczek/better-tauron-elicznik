@@ -227,7 +227,10 @@ def test_workflows_are_hardened() -> None:
         for line in text.splitlines():
             if "${{" in line and "github.event." in line:
                 assert not line.lstrip().startswith(("run:", "version=")), name
+        assert "bun-version: latest" not in text, name
     release = (workflows / "release.yaml").read_text(encoding="utf-8")
+    assert "bun-version: 1.5.0" in (workflows / "tests.yml").read_text(encoding="utf-8")
+    assert "bun-version: 1.5.0" in release
     assert "RELEASE_TAG" in release and "grep -Eq '^v[0-9]+" in release
     assert "persist-credentials: false" in release
     hacs = (ROOT / "scripts" / "lib" / "hacs_leg.ts").read_text(encoding="utf-8")

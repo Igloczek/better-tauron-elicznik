@@ -54,11 +54,13 @@ newer. The compatibility surface is deliberately conservative:
   entities. Entity IDs and unique IDs are preserved, including for YAML-originated entities.
   Only an original entry that cannot still load is taken over, and the original's data, options
   and storage files are never edited or deleted.
-- **Rollback:** deleting the imported fork entry gives the device and entities back to the
-  still-disabled original entry (registry ownership is restored, IDs are preserved, and the
-  original is re-enabled when installed). Re-enabling the original while this fork still covers
-  the same meter is detected and reported (`original_conflict`); statistics writing pauses until
-  there is one writer.
+- **Rollback:** for an imported config-entry original, deleting the fork entry gives the device
+  and entities back to the still-disabled original entry (registry ownership is restored, IDs are
+  preserved, and the original is re-enabled when installed). For YAML-origin rows adopted from an
+  unloaded legacy YAML platform, rollback is one-way: deleting the fork entry removes its adopted
+  rows, and re-adding the YAML block recreates the original YAML entities. Re-enabling the original
+  while this fork still covers the same meter is detected and reported (`original_conflict`);
+  statistics writing pauses until there is one writer.
 - **Statistics single-writer guard:** no statistics are written while an enabled/loaded
   `tauron_amiplus` entry, an active legacy YAML platform/block, or a second
   `better_tauron_elicznik` entry covers the same meter. A non-fixable Repair
@@ -66,9 +68,12 @@ newer. The compatibility surface is deliberately conservative:
 - **Legacy YAML:** a `sensor:` block with `platform: tauron_amiplus` is detected at setup; the
   import flow prefills credentials and infers options from `monitored_variables` with
   `store_statistics` enabled. A non-fixable Repair (`yaml_block`) shows the redacted file/line
-  block to remove and restart. Legacy entities and unique IDs are only moved after the old YAML
-  platform is no longer loaded, and retried on later setups if the block is still present; if a
-  target unique ID already exists, the new entry's entity wins and the old YAML entity is skipped.
+  block to remove and restart. Registry rows from an unloaded legacy YAML platform (platform
+  `tauron_amiplus`, no config entry, unique IDs `tauron-yaml-<meter>-<type>`) are moved to the new
+  entry with unique IDs `tauron-<meter>-<type>` and their entity IDs preserved. Adoption waits
+  until the old YAML platform's loaded entities are gone and retries on later setups while the
+  Repair stays open; if a target unique ID already exists, the new entry's entity wins and the old
+  YAML row is skipped. YAML-origin rollback on deleting the fork entry is one-way (see above).
 
 See [README.md](README.md#coming-from-tauron-amiplus) for the user-facing migration steps.
 

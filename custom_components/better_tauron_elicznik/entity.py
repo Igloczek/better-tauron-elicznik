@@ -23,13 +23,25 @@ _RESTORE_ATTR_KEYS = {"date", "data_range", "sum_consumption", "sum_generation"}
 
 
 class TauronStoredExtraData(ExtraStoredData):
-    def __init__(self, value: float | None, params: dict[str, Any], has_value: bool) -> None:
+    def __init__(
+        self,
+        value: float | None,
+        params: dict[str, Any],
+        has_value: bool,
+        stale_since: str | None = None,
+    ) -> None:
         self.value = value
         self.params = dict(params)
         self.has_value = has_value
+        self.stale_since = stale_since
 
     def as_dict(self) -> dict[str, Any]:
-        return {"value": self.value, "params": self.params, "has_value": self.has_value}
+        return {
+            "value": self.value,
+            "params": self.params,
+            "has_value": self.has_value,
+            "stale_since": self.stale_since,
+        }
 
 
 def _utcnow_iso() -> str:
@@ -118,7 +130,7 @@ class TauronEntity(CoordinatorEntity["TauronCoordinator"], SensorEntity, Restore
     def extra_restore_state_data(self) -> ExtraStoredData | None:
         if not self._has_value:
             return None
-        return TauronStoredExtraData(self._value, self._params, True)
+        return TauronStoredExtraData(self._value, self._params, True, self._stale_since)
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
@@ -148,7 +160,12 @@ class TauronEntity(CoordinatorEntity["TauronCoordinator"], SensorEntity, Restore
                 self._params = dict(data.get("params") or {})
                 self._has_value = True
                 self._stale = True
-                self._stale_since = _utcnow_iso()
+                restored_since = data.get("stale_since")
+                self._stale_since = (
+                    restored_since
+                    if isinstance(restored_since, str) and restored_since
+                    else _utcnow_iso()
+                )
                 return
         last_state = await self.async_get_last_state()
         if last_state is None or last_state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):

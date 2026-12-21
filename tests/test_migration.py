@@ -1,7 +1,7 @@
 """Drop-in migration, entity/device takeover, YAML shim and rollback tests."""
 from __future__ import annotations
 
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from homeassistant.config_entries import ConfigEntryDisabler
@@ -275,3 +275,62 @@ async def test_original_left_and_conflict_issues_follow_original_state(hass: Hom
     async_update_original_and_yaml_issues(hass, new)
     assert registry.async_get_issue(DOMAIN, issues.issue_id(issues.ORIGINAL_LEFT, new.entry_id)) is None
     assert registry.async_get_issue(DOMAIN, issues.issue_id(issues.ORIGINAL_CONFLICT, new.entry_id)) is not None
+
+
+async def test_yaml_platform_orphan_entities_adopt_when_unloaded(hass: HomeAssistant) -> None:
+    new = new_entry()
+    new.add_to_hass(hass)
+    registry = er.async_get(hass)
+    orphan = registry.async_get_or_create(
+        "sensor",
+        ORIGINAL_DOMAIN,
+        f"tauron-yaml-{METER_ID}-consumption_daily",
+        config_entry=None,
+        suggested_object_id="tauron_daily",
+    )
+    # An active legacy YAML platform has a loaded state: adoption waits.
+    hass.states.async_set(orphan.entity_id, "1.0")
+    await async_adopt_original_entities(hass, new)
+    still = registry.async_get(orphan.entity_id)
+    assert still is not None
+    assert still.platform == ORIGINAL_DOMAIN
+    assert still.config_entry_id is None
+    # After removing the YAML block and restarting, the old state is gone: adopt preserving ID.
+    hass.states.async_remove(orphan.entity_id)
+    await async_adopt_original_entities(hass, new)
+    moved = registry.async_get(orphan.entity_id)
+    assert moved is not None
+    assert moved.platform == DOMAIN
+    assert moved.config_entry_id == new.entry_id
+    assert moved.unique_id == f"tauron-{METER_ID}-consumption_daily"
+    assert moved.entity_id == orphan.entity_id
+
+    # A target unique ID already owned by the new entry wins; the orphan row is skipped.
+    orphan_gen = registry.async_get_or_create(
+        "sensor",
+        ORIGINAL_DOMAIN,
+        f"tauron-yaml-{METER_ID}-generation_daily",
+        config_entry=None,
+        suggested_object_id="tauron_gen",
+    )
+    registry.async_get_or_create(
+        "sensor",
+        DOMAIN,
+        f"tauron-{METER_ID}-generation_daily",
+        config_entry=new,
+        suggested_object_id="new_gen",
+    )
+    await async_adopt_original_entities(hass, new)
+    assert registry.async_get(orphan_gen.entity_id).platform == ORIGINAL_DOMAIN
+
+    # Registry update ValueError is tolerated on the YAML path too.
+    orphan_read = registry.async_get_or_create(
+        "sensor",
+        ORIGINAL_DOMAIN,
+        f"tauron-yaml-{METER_ID}-consumption_reading",
+        config_entry=None,
+        suggested_object_id="tauron_reading_yaml",
+    )
+    with patch.object(er.EntityRegistry, "async_update_entity_platform", side_effect=ValueError("bad")):
+        await async_adopt_original_entities(hass, new)
+    assert registry.async_get(orphan_read.entity_id).platform == ORIGINAL_DOMAIN

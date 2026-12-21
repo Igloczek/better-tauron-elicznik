@@ -101,18 +101,56 @@ def _rewrite_entity_unique_id(unique_id: str, meter_id: str) -> str | None:
     return None
 
 
+def _move_entity(
+    registry: er.EntityRegistry,
+    entry: ConfigEntry,
+    reg_entry: er.RegistryEntry,
+    target_unique_id: str,
+) -> None:
+    kwargs: dict[str, Any] = {"new_config_entry_id": entry.entry_id}
+    if target_unique_id != reg_entry.unique_id:
+        kwargs["new_unique_id"] = target_unique_id
+    try:
+        registry.async_update_entity_platform(reg_entry.entity_id, DOMAIN, **kwargs)
+    except ValueError:
+        return
+    if reg_entry.disabled_by is er.RegistryEntryDisabler.CONFIG_ENTRY:
+        registry.async_update_entity(reg_entry.entity_id, disabled_by=None)
+
+
+async def _async_adopt_yaml_entities(
+    hass: HomeAssistant,
+    registry: er.EntityRegistry,
+    entry: ConfigEntry,
+    meter_id: str,
+) -> None:
+    """Adopt orphan registry rows from a legacy YAML platform once its entities are unloaded."""
+    prefix = f"tauron-yaml-{meter_id}-"
+    # Orphans from an active YAML platform are still present in the state machine: wait until
+    # the user removes the block and restarts, then retry on setup.
+    for reg_entry in list(registry.entities.values()):
+        if (
+            reg_entry.platform != ORIGINAL_DOMAIN
+            or reg_entry.config_entry_id is not None
+            or not reg_entry.unique_id.startswith(prefix)
+        ):
+            continue
+        if hass.states.get(reg_entry.entity_id) is not None:
+            continue
+        target_unique_id = "tauron-" + reg_entry.unique_id.removeprefix("tauron-yaml-")
+        if registry.async_get_entity_id(reg_entry.domain, DOMAIN, target_unique_id) is not None:
+            continue
+        _move_entity(registry, entry, reg_entry, target_unique_id)
+
+
 async def async_adopt_original_entities(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Move device/entity registry ownership from an un-loadable original entry, preserving ids."""
     meter_id = entry_data_meter_id(entry)
     if meter_id is None:
         return
     originals = originals_for_meter(hass, meter_id)
-    if not originals:
-        return
     installed = await async_original_installed(hass)
     importable = [original for original in originals if original.disabled_by is not None or not installed]
-    if not importable:
-        return
     registry = er.async_get(hass)
     devices = dr.async_get(hass)
     for original in importable:
@@ -125,15 +163,7 @@ async def async_adopt_original_entities(hass: HomeAssistant, entry: ConfigEntry)
                 continue
             if registry.async_get_entity_id(reg_entry.domain, DOMAIN, target_unique_id) is not None:
                 continue
-            kwargs: dict[str, Any] = {"new_config_entry_id": entry.entry_id}
-            if target_unique_id != reg_entry.unique_id:
-                kwargs["new_unique_id"] = target_unique_id
-            try:
-                registry.async_update_entity_platform(reg_entry.entity_id, DOMAIN, **kwargs)
-            except ValueError:
-                continue
-            if reg_entry.disabled_by is er.RegistryEntryDisabler.CONFIG_ENTRY:
-                registry.async_update_entity(reg_entry.entity_id, disabled_by=None)
+            _move_entity(registry, entry, reg_entry, target_unique_id)
         for device in list(dr.async_entries_for_config_entry(devices, original.entry_id)):
             identifiers = {
                 (DOMAIN, value) if domain == ORIGINAL_DOMAIN else (domain, value)
@@ -151,6 +181,7 @@ async def async_adopt_original_entities(hass: HomeAssistant, entry: ConfigEntry)
                 )
             except (ValueError, dr.DeviceIdentifierCollisionError, dr.DeviceConnectionCollisionError):
                 _LOGGER.debug("Could not take over one device during import")
+    await _async_adopt_yaml_entities(hass, registry, entry, meter_id)
 
 
 async def async_restore_original_on_remove(hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -167,10 +198,6 @@ async def async_restore_original_on_remove(hass: HomeAssistant, entry: ConfigEnt
     for reg_entry in list(er.async_entries_for_config_entry(registry, entry.entry_id)):
         if reg_entry.platform != DOMAIN:
             continue
-        target_unique_id = reg_entry.unique_id
-        if target_unique_id.startswith(f"tauron-{meter_id}-"):
-            # Config-entry originals used the same ids; a YAML platform had tauron-yaml- ids.
-            pass
         try:
             registry.async_update_entity_platform(
                 reg_entry.entity_id,

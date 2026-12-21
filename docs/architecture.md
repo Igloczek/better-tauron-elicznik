@@ -29,9 +29,13 @@ compatibility surface is documented in [FORK.md](../FORK.md); the release gate a
   Deleting the imported entry restores registry ownership to the disabled original and
   re-enables it when installed. Legacy YAML blocks (`platform: tauron_amiplus`) are detected with
   `config_per_platform(config, "sensor")` in `async_setup` and imported with inferred options; a
-  `yaml_block` Repair lists the redacted file/line block to remove and restart. Takeover waits
-  until the old YAML platform loaded entities are gone (retrying at later setups while the
-  Repair stays open) and never overwrites an existing target unique ID (the new entry wins).
+  `yaml_block` Repair lists the redacted file/line block to remove and restart. Registry rows
+  from an unloaded legacy YAML platform (platform `tauron_amiplus`, no config entry, unique IDs
+  `tauron-yaml-<meter>-<type>`) are adopted into the new entry with IDs
+  `tauron-<meter>-<type>` and entity IDs preserved; takeover waits until the old YAML platform
+  loaded entities are gone (retrying at later setups while the Repair stays open), never
+  overwrites an existing target unique ID (the new entry wins), and YAML-origin rollback is
+  documented as one-way in FORK.md.
 
 ## eLicznik access and session
 

@@ -8,9 +8,11 @@ import re
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from typing import Any
+from urllib.parse import urlsplit
 
 from .const import (
     MAX_CHART_ENTRIES,
+    TRUSTED_HTTPS_HOSTS,
     MAX_METER_ID_LENGTH,
     MAX_METERS,
     MAX_READINGS,
@@ -69,6 +71,7 @@ class _LoginFormParser(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.kc_action: str | None = None
         self.first_action: str | None = None
+        self.actions: list[str] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag.lower() != "form":
@@ -77,6 +80,7 @@ class _LoginFormParser(HTMLParser):
         action = values.get("action", "").strip()
         if not action:
             return
+        self.actions.append(action)
         if values.get("id") == "kc-form-login":
             if self.kc_action is None:
                 self.kc_action = action
@@ -153,17 +157,43 @@ def looks_like_maintenance(status: int | None, text: str | None, url: str | None
     return any(word in lower for word in _MAINTENANCE_WORDS)
 
 
+_LOGIN_MARKERS = ("kc-form-login", "login-pf", "kc-feedback-text")
+_LOGIN_HOSTS = ("logowanie.tauron-dystrybucja.pl", "logowanie.tauron.pl")
+
+
+def _is_login_action(action: str) -> bool:
+    try:
+        parsed = urlsplit(html.unescape(action).strip())
+    except ValueError:
+        return False
+    host = (parsed.hostname or "").lower()
+    path = parsed.path.lower()
+    if host in _LOGIN_HOSTS or (host in TRUSTED_HTTPS_HOSTS and host.startswith("logowanie.")):
+        return True
+    return (
+        ("/realms/" in path and ("/login" in path or "/protocol/" in path or "/auth" in path))
+        or path.rstrip("/").endswith("/login")
+        or "/login/" in path
+    )
+
+
 def looks_like_login_page(text: str | None) -> bool:
+    """Detect a Keycloak/login page by markers or a login form action, not loose keywords."""
     if not text:
         return False
-    if "kc-form-login" in text:
+    sample = text[:100_000]
+    lower = sample.lower()
+    if any(marker in lower for marker in _LOGIN_MARKERS):
         return True
-    lower = text[:20000].lower()
-    return (
-        "<form" in lower
-        and "password" in lower
-        and ("login" in lower or "logowanie" in lower or "zaloguj" in lower)
-    )
+    if "<form" not in lower or "password" not in lower:
+        return False
+    parser = _LoginFormParser()
+    try:
+        parser.feed(sample)
+        parser.close()
+    except Exception:
+        return False
+    return any(_is_login_action(action) for action in parser.actions)
 
 
 def looks_like_consent_page(text: str | None) -> bool:

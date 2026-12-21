@@ -35,6 +35,9 @@ for the maintainer to merge.
      re-login, clear diagnostics/Repairs), without reading or printing credentials;
    - fresh setup, options, services, diagnostics redaction, entity states and statistics
      metadata/continuity (read-only counts/status, no secrets or real meter IDs in reports);
+   - a real login/session dashboard containing any change-password/password form is not
+     misclassified as a login page (no false `invalid_auth`/reauth), and a maintenance/503 or
+     login-page response is still classified correctly;
    - import from the original entry and rollback by deleting the imported entry, comparing
      entity IDs on Home Assistant only and keeping old files untouched;
    - no backup files or temporary artifacts left on Home Assistant.

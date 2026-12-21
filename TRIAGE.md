@@ -24,7 +24,7 @@ Upstream numbers are links to the upstream tracker. Planned work is ranked in
 - **planned** / **not planned** — no open item currently falls into these.
 
 **Users** is the number of comments plus reactions recorded for the item in the audit snapshot
-(`/var/tmp/agents/tauron-audit`). Closed reference PRs were not included in that detail snapshot,
+(2026-12-21). Closed reference PRs were not included in that detail snapshot,
 so their count is shown as `—`.
 
 ## Summary

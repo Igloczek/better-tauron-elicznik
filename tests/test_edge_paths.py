@@ -437,6 +437,7 @@ async def test_auth_session_close_and_request_edges() -> None:
     auth = TauronAuth(None, USERNAME, PASSWORD, session=session)  # type: ignore[arg-type]
     await auth.async_close()
     assert session.closed is True
+    assert session.detached is True
     await auth.async_close()
     auth2 = TauronAuth(None, USERNAME, PASSWORD, session=session)  # type: ignore[arg-type]
     auth2._restore_cookie_jar()

@@ -70,6 +70,10 @@ class TauronCoordinator(DataUpdateCoordinator[RawData]):
     def meter_name(self) -> str:
         return str(self.entry.data.get(CONF_METER_NAME) or self.entry.title)
 
+    async def async_refresh_initial(self) -> None:
+        """Initial background refresh; expected outages live in diagnostics/Repairs, not logs."""
+        await self._async_refresh(log_failures=False)
+
     def _record_failure(self, err: TauronError, now: datetime) -> None:
         self.health.last_error_reason = err.reason
         self.health.last_error_status = err.status

@@ -211,15 +211,11 @@ async def async_restore_original_on_remove(hass: HomeAssistant, entry: ConfigEnt
             (ORIGINAL_DOMAIN, value) if domain == DOMAIN else (domain, value)
             for domain, value in device.identifiers
         }
-        disabled_by = (
-            None if device.disabled_by is dr.DeviceEntryDisabler.CONFIG_ENTRY else device.disabled_by
-        )
         try:
             devices.async_update_device(
                 device.id,
                 new_config_entry_id=original.entry_id,
                 new_identifiers=identifiers,
-                disabled_by=disabled_by,
             )
         except (ValueError, dr.DeviceIdentifierCollisionError, dr.DeviceConnectionCollisionError):
             continue

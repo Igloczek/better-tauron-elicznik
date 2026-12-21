@@ -56,6 +56,7 @@ class FakeSession:
         self.routes: list[tuple[str, Callable[[URL], bool], Handler]] = []
         self.calls: list[tuple[str, str, Any]] = []
         self.closed = False
+        self.detached = False
 
     def route(
         self,
@@ -109,6 +110,10 @@ class FakeSession:
         return self.request("POST", url, **kwargs)
 
     async def close(self) -> None:
+        self.closed = True
+
+    def detach(self) -> None:
+        self.detached = True
         self.closed = True
 
 

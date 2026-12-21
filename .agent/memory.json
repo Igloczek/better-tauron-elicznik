@@ -1,0 +1,6 @@
+{
+  "project": "better-tauron-elicznik",
+  "embedding": {
+    "model": "qwen/qwen3-embedding-8b"
+  }
+}

@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: "Recommended: let an AI agent prepare the report"
+    url: https://github.com/Igloczek/better-tauron-elicznik/blob/master/docs/report-a-problem.md
+    about: Describe the problem to your agent; it collects diagnostics and logs read-only, removes private data and shows the report for your approval before posting.
+  - name: "Ask a question about this fork"
+    url: https://github.com/Igloczek/better-tauron-elicznik/issues?q=is%3Aissue
+    about: This fork tracks its own questions, bugs and feature requests here. Search existing reports first, and check the FAQ for eLicznik maintenance, tariffs, statistics and migration.
+  - name: "TAURON eLicznik maintenance or 503 page"
+    url: https://github.com/Igloczek/better-tauron-elicznik/blob/master/docs/FAQ.md#eliczniak-maintenance
+    about: When eLicznik itself is down for maintenance or returns an HTML page, last good values are kept and retried. Check the answer before opening a bug.

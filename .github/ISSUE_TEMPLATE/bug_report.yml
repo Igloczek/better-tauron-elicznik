@@ -1,0 +1,149 @@
+name: Report an issue with Better Tauron eLicznik
+description: Report an issue with Better Tauron eLicznik (or let your AI agent prepare the report — see docs/report-a-problem.md).
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Tip:** if you use an AI agent (Claude Code, Codex, Cursor, …), you don't have to fill
+        this out by hand — follow [Report a problem](https://github.com/Igloczek/better-tauron-elicznik/blob/master/docs/report-a-problem.md)
+        and your agent helps collect, redact and review the report with you before anything is
+        posted.
+
+        This form is for bugs only. For questions or feature requests, use the dedicated form.
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      options:
+        - label: I have updated the integration to the latest version available
+          required: true
+        - label: I have checked if the problem is already reported
+          required: true
+        - label: I checked whether TAURON eLicznik itself is showing a maintenance/503 page
+          required: true
+  - type: textarea
+    id: problem
+    validations:
+      required: true
+    attributes:
+      label: The problem
+      description: Describe what happened, what you expected and how to reproduce it.
+  - type: markdown
+    attributes:
+      value: |
+        ## Environment
+  - type: input
+    id: integration-version
+    validations:
+      required: true
+    attributes:
+      label: Integration version
+      placeholder: v0.1.0
+  - type: input
+    id: last-working-version
+    validations:
+      required: false
+    attributes:
+      label: Last working version
+      placeholder: vX.Y.Z
+      description: If known, otherwise leave blank.
+  - type: input
+    id: ha-version
+    validations:
+      required: true
+    attributes:
+      label: Home Assistant version
+      placeholder: core-2026.12.2
+      description: |
+        Found in Settings → About, or in the integration diagnostics. Requires Home Assistant
+        2026.9 or newer.
+  - type: dropdown
+    id: installation-type
+    validations:
+      required: true
+    attributes:
+      label: Type of installation
+      options:
+        - Home Assistant OS
+        - Home Assistant Container
+        - Home Assistant Supervised
+        - Home Assistant Core
+  - type: input
+    id: tariff
+    validations:
+      required: true
+    attributes:
+      label: Tariff
+      placeholder: G11, G12, G12W or G13
+      description: The tariff shown in eLicznik and in the integration device/attributes.
+  - type: input
+    id: meter-type
+    validations:
+      required: false
+    attributes:
+      label: Meter type / model (optional)
+      placeholder: e.g. single-zone or G12W meter label from eLicznik
+      description: Never paste your full meter ID or account details.
+  - type: checkboxes
+    id: options
+    validations:
+      required: false
+    attributes:
+      label: Enabled integration options
+      options:
+        - label: Show generation sensors (`show_generation_sensors`)
+        - label: Show balanced sensors (`show_balanced_sensors`)
+        - label: Show balanced year sensors (`show_balanced_year_sensors`)
+        - label: Show 12-month sensors (`show_12_months_sensors`)
+        - label: Show configurable sensors (`show_configurable_sensors`)
+        - label: Store hourly statistics (`store_statistics`)
+  - type: input
+    id: configurable-date
+    validations:
+      required: false
+    attributes:
+      label: Configurable sensors start date (if enabled)
+      placeholder: YYYY-MM-DD or DD.MM.YYYY
+  - type: markdown
+    attributes:
+      value: |
+        # Details
+
+        **Remove secrets before posting.** Never paste your eLicznik username/email or password,
+        session cookies (`PHPSESSID`, `ASP.NET_SessionId`), CSRF/verification tokens, your Home
+        Assistant access token, your full meter ID (`energy_meter_id`), meter name, email
+        addresses, private IP/MAC addresses, personal entity names or real consumption history.
+        Describe them as `<redacted>` or `<meter>`. Diagnostics downloaded from the integration are
+        already redacted — still give them a quick look before attaching.
+  - type: textarea
+    id: diagnostics
+    validations:
+      required: false
+    attributes:
+      label: Diagnostics
+      description: >
+        Settings → Devices & services → Better Tauron eLicznik → the meter entry → ⋮ → Download
+        diagnostics. Attach the file or paste its JSON here.
+      render: json
+  - type: textarea
+    id: debug-log
+    validations:
+      required: false
+    attributes:
+      label: Debug log
+      description: >
+        Only when requested. Enable debug logging for `custom_components.better_tauron_elicznik`
+        (and `tauron_amiplus` if both are installed), reproduce the problem and paste the relevant
+        lines after removing passwords, cookies, tokens, meter IDs and personal data.
+      render: shell
+  - type: textarea
+    id: repairs
+    validations:
+      required: false
+    attributes:
+      label: Settings → Repairs issues
+      description: Active Repairs keys/descriptions for this integration, if any.
+  - type: textarea
+    attributes:
+      label: Additional information
+      description: Any other context, workarounds or screenshots (remove personal data).

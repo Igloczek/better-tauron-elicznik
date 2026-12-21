@@ -1,8 +1,8 @@
 {
-  "name": "Tauron AMIplus",
+  "name": "Better Tauron eLicznik",
   "render_readme": true,
   "zip_release": true,
-  "filename": "tauron_amiplus.zip",
+  "filename": "better_tauron_elicznik.zip",
   "country": "PL",
-  "homeassistant": "2022.12.0"
+  "homeassistant": "2026.9.0"
 }

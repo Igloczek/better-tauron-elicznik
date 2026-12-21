@@ -1,0 +1,40 @@
+---
+name: Request a feature in Better Tauron eLicznik
+description: Request a feature in Better Tauron eLicznik
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue form is for feature requests or enhancements only!
+
+        If you have a bug or a question, please use the dedicated form. Check the
+        [ROADMAP](https://github.com/Igloczek/better-tauron-elicznik/blob/master/ROADMAP.md) and
+        [TRIAGE](https://github.com/Igloczek/better-tauron-elicznik/blob/master/TRIAGE.md) first:
+        deferred features such as per-zone sensors, prosument ratio, cost statistics and
+        reactive/net-billing sensors are already tracked there.
+  - type: textarea
+    validations:
+      required: true
+    attributes:
+      label: Description
+      description: A clear and concise description of what you want and which problem it solves.
+  - type: textarea
+    validations:
+      required: true
+    attributes:
+      label: Solution
+      description: A clear and concise description of what you expect to happen.
+  - type: textarea
+    validations:
+      required: false
+    attributes:
+      label: Alternatives
+      description: Alternative solutions or workarounds you've considered.
+  - type: textarea
+    validations:
+      required: false
+    attributes:
+      label: Context
+      description: >
+        Tariff, enabled options and any relevant context (never credentials, cookies, meter IDs
+        or real consumption history).

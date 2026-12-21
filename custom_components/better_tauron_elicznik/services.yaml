@@ -1,0 +1,30 @@
+download_statistics:
+  description: >
+    Downloads and stores hourly statistics for a TAURON eLicznik meter from a start date.
+  fields:
+    device_id:
+      name: Target device
+      description: The device to download statistics for.
+      required: true
+      selector:
+        device:
+          filter:
+            - integration: better_tauron_elicznik
+    start_date:
+      name: Start date
+      description: Start date of statistics to download.
+      required: true
+      selector:
+        date:
+clear_cache:
+  description: >
+    Clears the cached daily eLicznik data for a meter.
+  fields:
+    device_id:
+      name: Target device
+      description: The device whose cache should be cleared.
+      required: true
+      selector:
+        device:
+          filter:
+            - integration: better_tauron_elicznik

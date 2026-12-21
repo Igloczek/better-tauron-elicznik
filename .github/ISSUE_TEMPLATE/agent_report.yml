@@ -1,0 +1,26 @@
+name: Agent report
+description: A problem report prepared and redacted by an AI agent following the report-problem skill. Your agent fills this in.
+title: ""
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This form is filled in by an AI agent.** Do not write a report here by hand: give your
+        agent the instruction from [Report a problem](https://github.com/Igloczek/better-tauron-elicznik/blob/master/docs/report-a-problem.md),
+        and it collects the redacted diagnostics and logs read-only, follows the manual checklist
+        in the report-problem skill, shows you the complete report for approval, and helps you
+        paste it here.
+
+        Complete reports are labelled `agent-report` when triaged.
+  - type: textarea
+    id: report
+    validations:
+      required: true
+    attributes:
+      label: Report
+      description: >
+        The complete report prepared with the report-problem skill (title, versions, tariff,
+        non-secret options, symptom, expected/actual, steps, redacted diagnostics/health, active
+        Repairs and relevant redacted log lines). All secrets, cookies, tokens, meter IDs,
+        personal names and private data must already be removed.
+      render: markdown

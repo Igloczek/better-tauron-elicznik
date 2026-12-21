@@ -199,6 +199,7 @@ async def test_rollback_on_remove_restores_original_registry_and_enables_it(
     original_devices = dr.async_entries_for_config_entry(devices, original.entry_id)
     assert len(original_devices) == 1
     assert original_devices[0].identifiers == {(ORIGINAL_DOMAIN, METER_ID)}
+    assert original_devices[0].disabled_by is None
     assert original.disabled_by is None
 
 

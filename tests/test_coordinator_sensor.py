@@ -145,6 +145,26 @@ async def test_setup_is_non_blocking_and_populates_sensors(hass: HomeAssistant, 
     assert registry.async_get(entity_id).unique_id == f"tauron-{METER_ID}-consumption_daily"
 
 
+async def test_initial_outage_does_not_log_error(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    async def failing_fetch(self):
+        raise TauronApiUnavailable("maintenance", status=503)
+
+    monkeypatch.setattr(TauronClient, "async_fetch", failing_fetch)
+    entry = make_entry()
+    entry.add_to_hass(hass)
+    with caplog.at_level("ERROR", logger="custom_components.better_tauron_elicznik.coordinator"):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await _wait_until(
+            hass,
+            lambda: entry.runtime_data.coordinator.health.consecutive_failures >= 1
+            and entry.runtime_data.coordinator.last_exception is not None,
+        )
+    assert entry.runtime_data.coordinator.last_update_success is False
+    assert "Error fetching better_tauron_elicznik data" not in caplog.text
+
+
 async def test_outage_keeps_last_known_good_stale_and_repair(hass: HomeAssistant, monkeypatch) -> None:
     calls = {"count": 0}
 

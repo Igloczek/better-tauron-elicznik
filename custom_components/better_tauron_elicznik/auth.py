@@ -125,7 +125,9 @@ class TauronAuth:
 
     async def async_close(self) -> None:
         if self._session is not None:
-            await self._session.close()
+            # HA sessions are detached, never closed: aiohttp_client wraps close() and logs
+            # a deprecation warning; detach releases the session without touching HA's pool.
+            self._session.detach()
             self._session = None
 
     async def _async_load_stores(self) -> None:

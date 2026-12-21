@@ -114,7 +114,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: TauronConfigEntry) -> bo
     entry.async_on_unload(entry.add_update_listener(async_reload_entry))
     entry.async_create_background_task(
         hass,
-        coordinator.async_refresh(),
+        coordinator.async_refresh_initial(),
         f"{DOMAIN}_{entry.entry_id}_initial_refresh",
     )
     return True

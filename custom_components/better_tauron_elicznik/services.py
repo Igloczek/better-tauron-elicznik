@@ -36,16 +36,16 @@ def _entry_for_device(hass: HomeAssistant, device_id: Any) -> ConfigEntry:
     device = dr.async_get(hass).async_get(device_id)
     if device is None:
         raise ServiceValidationError("Unknown device")
-    unloaded = False
-    for entry_id in device.config_entries:
-        entry = hass.config_entries.async_get_entry(entry_id)
-        if entry is not None and entry.domain == DOMAIN:
-            if entry.state is ConfigEntryState.LOADED:
-                return entry
-            unloaded = True
-    if unloaded:
-        raise ServiceValidationError("The Better Tauron eLicznik entry is not loaded")
-    raise ServiceValidationError("The device is not configured by Better Tauron eLicznik")
+    entry = (
+        hass.config_entries.async_get_entry(device.config_entry_id)
+        if device.config_entry_id is not None
+        else None
+    )
+    if entry is None or entry.domain != DOMAIN:
+        raise ServiceValidationError("The device is not configured by Better Tauron eLicznik")
+    if entry.state is ConfigEntryState.LOADED:
+        return entry
+    raise ServiceValidationError("The Better Tauron eLicznik entry is not loaded")
 
 
 async def async_handle_download_statistics(hass: HomeAssistant, call: ServiceCall) -> None:

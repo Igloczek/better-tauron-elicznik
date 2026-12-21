@@ -300,20 +300,23 @@ describe("arg parsing and --full order", () => {
     expect(await main(["--help"], { log: () => {} })).toBe(0);
   });
 
-  test("--full runs bun tests, ruff, mypy, then pytest", async () => {
+  test("--full runs bun tests, ruff (with bandit S rules), mypy, then pytest", async () => {
     const root = makeRoot();
     const ran: string[] = [];
+    let ruffArgs: string[] = [];
     const code = await main(["--full"], {
       root,
       log: () => {},
       tool: (name) => name,
       run: async (cmd) => {
         ran.push(cmd[1] === "test" ? "bun-test" : (cmd[0] ?? ""));
+        if (cmd[0] === "ruff") ruffArgs = cmd;
         return 0;
       },
     });
     expect(code).toBe(0);
     expect(ran).toEqual(["bun-test", "ruff", "mypy", "pytest"]);
+    expect(ruffArgs).toEqual(["ruff", "check", "--extend-select", "S", "."]);
   });
 
   test("a mypy failure stops before pytest", async () => {

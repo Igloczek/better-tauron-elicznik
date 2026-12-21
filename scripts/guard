@@ -1,0 +1,6 @@
+#!/usr/bin/env bun
+// Thin executable entry point; the logic lives in scripts/lib/guard.ts so
+// `bun test tests/scripts` can unit-test it.
+import { main } from "./lib/guard.ts";
+
+process.exit(await main(Bun.argv.slice(2)));

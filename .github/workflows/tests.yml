@@ -1,0 +1,59 @@
+name: Tests
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Lint and test (Home Assistant ${{ matrix.homeassistant }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # latest: requirements_test.txt as pinned, the newest stable Home Assistant with its own
+        # pytest-homeassistant (scripts/verify --ci keeps the pin current). minimum: the same
+        # requirements with the pytest-homeassistant-custom-component pin of
+        # requirements_test_min.txt, the oldest Home Assistant that hacs.json declares.
+        homeassistant: [latest, minimum]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: requirements_test*.txt
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: |
+          if [ "${{ matrix.homeassistant }}" = minimum ]; then
+            grep -v '^pytest-homeassistant==' requirements_test.txt > "$RUNNER_TEMP/requirements.txt"
+            cat requirements_test_min.txt >> "$RUNNER_TEMP/requirements.txt"
+          else
+            cp requirements_test.txt "$RUNNER_TEMP/requirements.txt"
+          fi
+          pip install -r "$RUNNER_TEMP/requirements.txt"
+          python -c 'from homeassistant.const import __version__; print("Home Assistant", __version__)'
+
+      # The same entrypoint agents run locally: bun script tests, oss checks, ruff, mypy and
+      # the full pytest suite on xdist workers, with a coverage summary in the job log.
+      - name: Lint and test
+        run: >-
+          scripts/verify --full --
+          --cov=custom_components/better_tauron_elicznik
+          --cov-report=term-missing:skip-covered

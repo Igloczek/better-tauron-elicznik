@@ -1,29 +1,22 @@
 name: Validate HACS
+
 on:
   push:
   pull_request:
+
+permissions:
+  contents: read
+
 jobs:
-  ci:
+  validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v2
-        name: Download repo
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          fetch-depth: 0
+          persist-credentials: false
 
-      - uses: actions/setup-python@v2
-        name: Setup Python
+      - name: Validate HACS
+        uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa # main
         with:
-          python-version: '3.13.x'
-
-      - uses: actions/cache@v4
-        name: Cache
-        with:
-          path: |
-            ~/.cache/pip
-          key: custom-component-ci
-
-      - name: HACS Action
-        uses: hacs/action@main
-        with:
-          CATEGORY: integration
+          category: integration

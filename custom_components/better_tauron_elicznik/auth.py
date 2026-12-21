@@ -22,6 +22,7 @@ from .const import (
     COOKIE_DOMAIN_SUFFIX,
     MAX_REDIRECTS,
     MAX_RESPONSE_BYTES,
+    SESSION_COOKIE_NAMES,
     TRUSTED_HTTPS_HOSTS,
 )
 from .exceptions import (
@@ -53,7 +54,6 @@ REQUEST_TIMEOUT = 30
 LOGIN_TIMEOUT = 15
 _RATE_LIMIT_WORDS = ("przekroczono maksymalną liczbę logowań", "too many login", "too many attempts")
 _REDIRECT_STATUSES = {301, 302, 303, 307, 308}
-_SESSION_COOKIE_NAMES = frozenset({"phpsessid", "asp.net_sessionid"})
 
 
 def validate_trusted_url(raw: str, *, base: str | None = None) -> str:
@@ -236,7 +236,7 @@ class TauronAuth:
             domain = str(morsel["domain"] or "").lstrip(".").lower()
             key = str(morsel.key)
             if (
-                key.lower() in _SESSION_COOKIE_NAMES
+                key.lower() in SESSION_COOKIE_NAMES
                 and (domain == COOKIE_DOMAIN_SUFFIX or domain.endswith("." + COOKIE_DOMAIN_SUFFIX))
             ):
                 cookies[key] = str(morsel.value)

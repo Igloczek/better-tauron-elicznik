@@ -299,6 +299,68 @@ def test_oversized_or_nonfinite_chart_data_is_bounded() -> None:
     assert normalized_bad.complete is False
 
 
+def test_strict_date_hour_validation_and_daily_date_preference() -> None:
+    week_date = {"EC": 1.0, "Date": "2026-W01-1", "Hour": 1, "Status": "0"}
+    assert normalize_chart_payload({"data": {"allData": [week_date]}}).complete is False
+    for hour in (True, 1.5, float("nan"), [], "1.5"):
+        bad = normalize_chart_payload(
+            {
+                "data": {
+                    "allData": [
+                        {"EC": 1.0, "Date": "2026-12-20", "Hour": hour, "Status": "0"}
+                    ]
+                }
+            }
+        )
+        assert bad.entries == []
+        assert bad.complete is False
+    timestamped = normalize_chart_payload(
+        {
+            "data": {
+                "allData": [
+                    {"EC": 1.0, "Date": "2026-12-20T00:00:00", "Hour": 1, "Status": "0"}
+                ]
+            }
+        }
+    )
+    assert timestamped.entries == []
+    assert timestamped.complete is False
+    preferred = normalize_chart_payload(
+        {
+            "data": {
+                "allData": [
+                    {"EC": 1.0, "Date": "2026-12-20T00:00:00", "Hour": 1, "Status": "0"}
+                ]
+            }
+        },
+        "2026-12-20",
+    )
+    assert preferred.complete is True
+    assert preferred.entries[0].date == "2026-12-20"
+    integral = normalize_chart_payload(
+        {"data": {"allData": [{"EC": 1.0, "Date": "2026-12-20", "Hour": 2.0, "Status": "0"}]}}
+    )
+    assert integral.complete is True
+    assert integral.entries[0].hour == 2
+    too_many_hours = normalize_chart_payload(
+        {"data": {"allData": [{"EC": 1.0, "Date": "2026-12-20", "Status": "0"}] * 25}}
+    )
+    assert len(too_many_hours.entries) == 24
+    assert too_many_hours.complete is False
+
+    for bad_entry in (
+        ["2026-W01-1", 1, "1", 1.0],
+        ["2026-12-20", True, "1", 1.0],
+        ["2026-12-20", 1.5, "1", 1.0],
+        ["2026-12-20", "1.5", "1", 1.0],
+        ["2026-12-20", "bad", "1", 1.0],
+        ["2026-12-20", [], "1", 1.0],
+    ):
+        assert Dataset.from_cache({"entries": [bad_entry]}) is None
+    assert Dataset.from_cache({"entries": [["2026-12-20", "1", "1", 1.0]]}) is not None
+    assert Dataset.from_cache({"entries": [["2026-12-20", 1.0, "1", 1.0]]}) is not None
+
+
 def test_config_date_validation_bounds() -> None:
     today = date(2026, 12, 21)
     base = {"show_configurable_sensors": True}

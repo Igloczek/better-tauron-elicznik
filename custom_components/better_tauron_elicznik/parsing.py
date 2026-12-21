@@ -6,7 +6,6 @@ import json
 import math
 import re
 from dataclasses import dataclass, field
-from datetime import date as date_type
 from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import urlsplit
@@ -21,7 +20,15 @@ from .const import (
     MAX_ZONE_NAMES,
 )
 from .exceptions import TauronSchemaError
-from .models import Dataset, HourlyEntry, MeterInfo, NormalizedDay, Reading
+from .models import (
+    Dataset,
+    HourlyEntry,
+    MeterInfo,
+    NormalizedDay,
+    Reading,
+    parse_hour_value,
+    valid_iso_date,
+)
 
 # Linear, bounded patterns only: no nested quantifiers or DOTALL backtracking over HTML.
 _METER_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
@@ -355,24 +362,20 @@ def normalize_chart_payload(payload: Any, day_date: str | None = None) -> Normal
         if ec is None:
             complete = False
             continue
-        date = str(item.get("Date") or day_date or "")
-        if len(date) != 10:
-            complete = False
-            continue
-        try:
-            date_type.fromisoformat(date)
-        except ValueError:
+        raw_date = item.get("Date")
+        date = day_date if day_date else str(raw_date or "")
+        if not valid_iso_date(date):
             complete = False
             continue
         raw_hour = item.get("Hour")
         if raw_hour in (None, ""):
             hour = index + 1
         else:
-            try:
-                hour = int(raw_hour)
-            except (TypeError, ValueError):
+            parsed_hour = parse_hour_value(raw_hour)
+            if parsed_hour is None:
                 complete = False
                 continue
+            hour = parsed_hour
         if not 1 <= hour <= 24:
             complete = False
             continue

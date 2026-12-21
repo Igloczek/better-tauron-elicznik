@@ -270,10 +270,15 @@ def test_parsing_edge_cases() -> None:
         {"EC": 1.0, "Date": "2026-12-20", "Hour": "bad", "Status": "0"},
         {"EC": 1.0, "Date": "2026-12-20", "Hour": 0, "Status": "0"},
         {"EC": 1.0, "Date": "2026-12-20", "Hour": 25, "Status": "0"},
+    ):
+        bad = normalize_chart_payload({"data": {"allData": [item]}}, "2026-12-20")
+        assert bad.entries == []
+        assert bad.complete is False
+    for item in (
         {"EC": 1.0, "Date": "not-a-date", "Hour": 1, "Status": "0"},
         {"EC": 1.0, "Date": "2026-1-1", "Hour": 1, "Status": "0"},
     ):
-        bad = normalize_chart_payload({"data": {"allData": [item]}}, "2026-12-20")
+        bad = normalize_chart_payload({"data": {"allData": [item]}})
         assert bad.entries == []
         assert bad.complete is False
     missing_hour = normalize_chart_payload(

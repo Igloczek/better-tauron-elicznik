@@ -32,6 +32,7 @@ from .const import (
     DOMAIN,
     ORIGINAL_DOMAIN,
     DATA_YAML_BLOCKS,
+    SESSION_COOKIE_NAMES,
 )
 from .parsing import YamlBlock, bounded_meter_name, valid_meter_id
 from .store import LegacySessionStore, SessionStore
@@ -86,8 +87,13 @@ async def async_copy_original_session(hass: HomeAssistant, entry: ConfigEntry, o
         if await new_store.async_load_cookies():
             return
         legacy_cookies = await LegacySessionStore(hass, original.entry_id).async_load_cookies()
-        if legacy_cookies:
-            await new_store.async_save_cookies(legacy_cookies)
+        allowlisted = {
+            key: value
+            for key, value in legacy_cookies.items()
+            if key.lower() in SESSION_COOKIE_NAMES
+        }
+        if allowlisted:
+            await new_store.async_save_cookies(allowlisted)
     except Exception:
         _LOGGER.debug("Could not copy legacy TAURON session store")
 

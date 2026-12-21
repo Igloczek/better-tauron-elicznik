@@ -50,6 +50,8 @@ CONST_URL_ENERGY_BUSINESS: Final = f"{CONST_URL_SERVICE}/energia/wo/api"
 CONST_REQUEST_HEADERS: Final = {"cache-control": "no-cache"}
 # Keep only cookies belonging to TAURON domains when persisting the session.
 COOKIE_DOMAIN_SUFFIX: Final = "tauron-dystrybucja.pl"
+# Only these session cookie names are ever persisted (case-insensitive); OIDC cookies are excluded.
+SESSION_COOKIE_NAMES: Final = frozenset({"phpsessid", "asp.net_sessionid"})
 
 # Security and untrusted-input bounds. TAURON HTML/JSON is untrusted data: requests stay on
 # these exact HTTPS hosts, bodies are size-capped, parsers are linear and inputs are bounded.

@@ -156,13 +156,21 @@ async def test_session_store_copied_without_touching_original(hass: HomeAssistan
     original.add_to_hass(hass)
     old_key = f"tauron_amiplus_session_data_{original.entry_id}_{slugify(CONST_URL_SERVICE)}"
     old_store: Store[dict] = Store(hass, 1, old_key)
-    await old_store.async_save({"cookies": {COOKIE_NAME: COOKIE_VALUE}})
+    legacy = {
+        COOKIE_NAME: COOKIE_VALUE,
+        "asp.net_sessionid": "asp-session-not-real",
+        "KEYCLOAK_IDENTITY": "oidc-token-not-real",
+    }
+    await old_store.async_save({"cookies": legacy})
     new = new_entry()
     new.add_to_hass(hass)
     monkeypatch.setattr(migration, "async_original_installed", AsyncMock(return_value=True))
     await async_adopt_original_entities(hass, new)
-    assert await SessionStore(hass, new.entry_id).async_load_cookies() == {COOKIE_NAME: COOKIE_VALUE}
-    assert (await old_store.async_load())["cookies"] == {COOKIE_NAME: COOKIE_VALUE}
+    assert await SessionStore(hass, new.entry_id).async_load_cookies() == {
+        COOKIE_NAME: COOKIE_VALUE,
+        "asp.net_sessionid": "asp-session-not-real",
+    }
+    assert (await old_store.async_load())["cookies"] == legacy
 
 
 async def test_rollback_on_remove_restores_original_registry_and_enables_it(

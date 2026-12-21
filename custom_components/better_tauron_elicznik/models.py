@@ -10,6 +10,37 @@ from typing import Any
 from .const import MAX_DATASET_ENTRIES, MAX_ZONE_NAMES
 
 
+def valid_iso_date(value: Any) -> bool:
+    """Return True only for canonical YYYY-MM-DD dates (rejecting ISO week dates)."""
+    if not isinstance(value, str) or len(value) != 10:
+        return False
+    try:
+        parsed = date_type.fromisoformat(value)
+    except ValueError:
+        return False
+    return parsed.isoformat() == value
+
+
+def parse_hour_value(value: Any) -> int | None:
+    """Parse an hour in 1..24, rejecting bools, fractional floats and junk."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        hour = value
+    elif isinstance(value, float):
+        if not math.isfinite(value) or not value.is_integer():
+            return None
+        hour = int(value)
+    elif isinstance(value, str):
+        try:
+            hour = int(value)
+        except ValueError:
+            return None
+    else:
+        return None
+    return hour if 1 <= hour <= 24 else None
+
+
 class DataKind(StrEnum):
     CONSUMPTION = "consumption"
     GENERATION = "generation"
@@ -92,15 +123,14 @@ class Dataset:
                     return None
                 date, hour, zone, ec = item
                 date_value = str(date)
-                hour_value = int(hour)
+                hour_value = parse_hour_value(hour)
                 ec_value = float(ec)
                 if (
-                    len(date_value) != 10
-                    or not 1 <= hour_value <= 24
+                    not valid_iso_date(date_value)
+                    or hour_value is None
                     or not math.isfinite(ec_value)
                 ):
                     return None
-                date_type.fromisoformat(date_value)
                 entries.append(
                     HourlyEntry(date_value, hour_value, str(zone)[:32], ec_value)
                 )

@@ -1,0 +1,7 @@
+# The oldest Home Assistant this integration supports. hacs.json "homeassistant" and the README name
+# the same version (tests/test_metadata_docs.py). CI's minimum leg installs requirements_test.txt with
+# this line in place of its pytest-homeassistant pin. Home Assistant publishes pytest-homeassistant
+# only from 2026.11 on, so this leg runs the older community harness.
+# 2026.9 is the first release with EntityRegistry.async_update_entity_platform new_unique_id and the
+# current ConfigEntry reauth helper used by the import takeover.
+pytest-homeassistant-custom-component==0.13.363  # homeassistant==2026.9.0

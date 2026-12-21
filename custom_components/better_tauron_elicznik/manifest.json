@@ -1,0 +1,17 @@
+{
+  "domain": "better_tauron_elicznik",
+  "name": "Better Tauron eLicznik",
+  "codeowners": [
+    "@Igloczek"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "recorder"
+  ],
+  "documentation": "https://github.com/Igloczek/better-tauron-elicznik",
+  "integration_type": "hub",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/Igloczek/better-tauron-elicznik/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

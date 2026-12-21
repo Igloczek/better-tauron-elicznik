@@ -1,0 +1,70 @@
+[project]
+name = "better-tauron-elicznik"
+version = "0.0.0"
+description = "Better Tauron eLicznik - Home Assistant custom integration (development settings only)"
+requires-python = ">=3.13"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+# pytest-homeassistant: Home Assistant aliases httpx before respx imports it, so respx's own
+# plugin stays off (its mocks still work).
+addopts = "-p no:respx"
+
+[tool.ruff]
+target-version = "py313"
+line-length = 120
+# The vendored OSS autopilot playbook is copied byte for byte from Igloczek/oss-autopilot and
+# linted there; never rewrite it here.
+extend-exclude = [".agent/oss"]
+
+[tool.ruff.lint]
+# Home Assistant Core-aligned correctness, async, logging, deprecation, and security rules.
+select = [
+    "F",      # pyflakes
+    "E9",     # syntax/runtime errors
+    "B",      # flake8-bugbear
+    "ASYNC",  # flake8-async
+    "PLE",    # pylint errors
+    "G",      # flake8-logging-format
+    "LOG",    # flake8-logging
+    "PIE",    # flake8-pie
+    "RUF012", # mutable class attributes
+    "RUF021", # parenthesize chained and/or
+    "RUF100", # unused noqa directives
+    "SIM105", # contextlib.suppress
+    "TRY201", # bare raise
+    "TRY400", # logging.exception inside except
+    "T100",   # debugger breakpoints
+    "T20",    # print statements
+    "UP006",  # PEP 585 generic types
+    "UP035",  # deprecated typing imports
+    "UP041",  # builtin TimeoutError
+    "UP045",  # PEP 604 Optional
+    "DTZ003", # datetime.utcnow()
+    "DTZ004", # datetime.utcfromtimestamp()
+    "DTZ011", # date.today()
+    "S",      # flake8-bandit security rules (all)
+]
+ignore = [
+    "B904", # raise ... from err inside except: upstream style, tracked separately
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Test fixtures use synthetic fake credentials/emails and pytest asserts deliberately.
+"tests/*" = ["S101", "S105", "S106", "S107"]
+
+[tool.mypy]
+# The integration only (tests use mocks freely); scripts/verify runs it, so CI does too.
+python_version = "3.13"
+files = ["custom_components/better_tauron_elicznik"]
+check_untyped_defs = true
+strict_equality = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+
+[[tool.mypy.overrides]]
+# Libraries without type information.
+module = ["voluptuous", "voluptuous.*", "yaml"]
+ignore_missing_imports = true

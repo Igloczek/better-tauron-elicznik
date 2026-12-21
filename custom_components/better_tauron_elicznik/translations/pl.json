@@ -1,0 +1,172 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Dodaj Better Tauron eLicznik",
+        "description": "Wybierz sposób konfiguracji licznika TAURON eLicznik.",
+        "menu_options": {
+          "import_original": "Importuj z Tauron AMIplus",
+          "import_yaml": "Importuj licznik z konfiguracji YAML",
+          "manual": "Konfiguracja ręczna"
+        }
+      },
+      "manual": {
+        "title": "Konto TAURON eLicznik",
+        "description": "Wprowadź dane logowania używane na elicznik.tauron-dystrybucja.pl. Są używane wyłącznie do odczytu danych licznika.",
+        "data": {
+          "username": "Nazwa użytkownika",
+          "password": "Hasło"
+        }
+      },
+      "select_meter": {
+        "title": "Punkt poboru",
+        "description": "Wybierz punkt poboru, który chcesz skonfigurować.",
+        "data": {
+          "energy_meter_id": "Dostępne punkty poboru"
+        }
+      },
+      "config_options": {
+        "title": "Konfiguracja",
+        "description": "Wybierz dane, które ma pobierać integracja. Włączaj tylko potrzebne pozycje.",
+        "data": {
+          "energy_meter_name": "Nazwa punktu poboru widoczna w Home Assistant",
+          "show_generation_sensors": "Włącz sensory i dane energii oddanej",
+          "show_balanced_sensors": "Włącz sensory bilansowania godzinowego",
+          "show_balanced_year_sensors": "Włącz sensory bilansowania dla bieżącego roku",
+          "show_12_months_sensors": "Włącz sensory z ostatnich 12 miesięcy",
+          "show_configurable_sensors": "Włącz sensory dla konfigurowalnego okresu",
+          "show_configurable_sensors_date": "Data początkowa dla konfigurowalnych sensorów",
+          "store_statistics": "Zapisuj godzinowe statystyki dla panelu Energia"
+        }
+      },
+      "import_original": {
+        "title": "Import z Tauron AMIplus",
+        "description": "Wybierz istniejący wpis Tauron AMIplus do zaimportowania. Jego ustawienia pozostaną bez zmian i zostaną skopiowane tutaj.",
+        "data": {
+          "original_entry": "Wpis Tauron AMIplus"
+        }
+      },
+      "import_original_confirm": {
+        "title": "Potwierdź import",
+        "description": "Zaimportować {name}? Oryginalny wpis Tauron AMIplus zostanie wyłączony (odwracalnie; jego pliki i dane nigdy nie są usuwane), a urządzenie i encje przeniosą się tutaj z Zachowaniem identyfikatorów encji i statystyk. Stary wpis usuń i odinstaluj starą integrację dopiero po sprawdzeniu, że wszystko działa."
+      },
+      "import_yaml": {
+        "title": "Import licznika z YAML",
+        "description": "Wybierz stary blok `platform: tauron_amiplus` w sekcji sensor do zaimportowania.",
+        "data": {
+          "energy_meter_id": "Blok YAML"
+        }
+      },
+      "import_yaml_confirm": {
+        "title": "Potwierdź import z YAML",
+        "description": "Zaimportować licznik z pliku {file}, linia {line} ({name})? Konfiguracja zostanie skopiowana do wpisu integracji; usuń stary blok YAML i zrestartuj Home Assistant, aby stara platforma przestała odpytywać TAURON."
+      },
+      "reauth_confirm": {
+        "title": "Ponowne uwierzytelnienie {name}",
+        "description": "Wprowadź nowe dane logowania TAURON eLicznik dla tego licznika. Pozostałe ustawienia zostaną bez zmian.",
+        "data": {
+          "username": "Nazwa użytkownika",
+          "password": "Hasło"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Nieprawidłowa nazwa użytkownika lub hasło",
+      "cannot_connect": "Nie można połączyć się z TAURON eLicznik",
+      "maintenance": "TAURON eLicznik jest niedostępny lub w trakcie przerwy technicznej",
+      "rate_limited": "TAURON odrzucił zbyt wiele prób logowania; odczekaj i spróbuj ponownie",
+      "no_meters": "Nie znaleziono punktów poboru na tym koncie",
+      "invalid_meter_id": "Nieprawidłowy identyfikator punktu poboru",
+      "invalid_entry": "Ten wpis nie jest już dostępny",
+      "missing_configurable_start_date": "Nie wybrano daty początkowej dla konfigurowalnych sensorów",
+      "invalid_name": "Nieprawidłowa nazwa",
+      "future_start_date": "Data początkowa nie może być w przyszłości",
+      "start_date_too_old": "Data początkowa jest zbyt odległa (maksymalnie 5 lat)"
+    },
+    "abort": {
+      "already_configured": "Ten punkt poboru jest już skonfigurowany",
+      "no_meters": "Nie znaleziono punktów poboru na tym koncie",
+      "no_original_entries": "Nie znaleziono wpisu Tauron AMIplus ani starego bloku YAML do importu",
+      "reauth_successful": "Ponowne uwierzytelnienie powiodło się"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opcje Better Tauron eLicznik",
+        "description": "Wybierz dane, które ma pobierać integracja. Włączaj tylko potrzebne pozycje.",
+        "data": {
+          "show_generation_sensors": "Włącz sensory i dane energii oddanej",
+          "show_balanced_sensors": "Włącz sensory bilansowania godzinowego",
+          "show_balanced_year_sensors": "Włącz sensory bilansowania dla bieżącego roku",
+          "show_12_months_sensors": "Włącz sensory z ostatnich 12 miesięcy",
+          "show_configurable_sensors": "Włącz sensory dla konfigurowalnego okresu",
+          "show_configurable_sensors_date": "Data początkowa dla konfigurowalnych sensorów",
+          "store_statistics": "Zapisuj godzinowe statystyki dla panelu Energia"
+        }
+      }
+    },
+    "error": {
+      "missing_configurable_start_date": "Nie wybrano daty początkowej dla konfigurowalnych sensorów",
+      "invalid_name": "Nieprawidłowa nazwa",
+      "future_start_date": "Data początkowa nie może być w przyszłości",
+      "start_date_too_old": "Data początkowa jest zbyt odległa (maksymalnie 5 lat)"
+    }
+  },
+  "services": {
+    "download_statistics": {
+      "name": "Pobierz statystyki",
+      "description": "Pobiera i zapisuje godzinowe statystyki licznika od podanej daty.",
+      "fields": {
+        "device_id": {
+          "name": "Docelowe urządzenie",
+          "description": "Urządzenie, dla którego zostaną pobrane statystyki."
+        },
+        "start_date": {
+          "name": "Data początkowa",
+          "description": "Data początkowa pobieranych statystyk."
+        }
+      }
+    },
+    "clear_cache": {
+      "name": "Wyczyść cache",
+      "description": "Czyści zapisane dzienne dane eLicznik dla licznika.",
+      "fields": {
+        "device_id": {
+          "name": "Docelowe urządzenie",
+          "description": "Urządzenie, którego cache ma zostać wyczyszczony."
+        }
+      }
+    }
+  },
+  "issues": {
+    "api_unavailable": {
+      "title": "TAURON eLicznik jest niedostępny dla {name}",
+      "description": "TAURON eLicznik nie zwrócił użytecznych danych (strona przerwy technicznej, błąd HTTP, HTML lub nieoczekiwana odpowiedź). Ostatnie znane wartości są zachowane i zaktualizują się automatycznie, gdy eLicznik wróci. Nie przeinstalowuj integracji ani nie wpisuj ponownie danych logowania. Szczegóły znajdziesz w opcji Pobierz diagnostykę."
+    },
+    "rate_limited": {
+      "title": "Logowanie do TAURON eLicznik chwilowo ograniczone dla {name}",
+      "description": "TAURON odrzucił lub ograniczył logowania dla tego licznika. Better Tauron eLicznik wstrzymuje logowanie na jakiś czas i ponawia automatycznie; ostatnie znane wartości pozostają widoczne. Jeśli sytuacja się powtarza, sprawdź stronę eLicznik."
+    },
+    "statistics_failed": {
+      "title": "Nie udało się zaktualizować statystyk godzinowych dla {name}",
+      "description": "Sensory aktualizują się dalej, ale zapis godzinowych statystyk nie powiódł się. Sprawdź Pobierz diagnostykę, aby poznać powód. Możesz ponowić akcją better_tauron_elicznik.download_statistics."
+    },
+    "statistics_conflict": {
+      "title": "Inna integracja zapisuje statystyki dla {name}",
+      "description": "Tauron AMIplus, stara platforma YAML lub inny wpis Better Tauron eLicznik nadal używa tego licznika. Zapisywanie statystyk zostało wstrzymane, aby uniknąć duplikatów. Usuń lub wyłącz inny wpis albo usuń blok YAML i zrestartuj Home Assistant."
+    },
+    "original_left": {
+      "title": "Wpis Tauron AMIplus wyłączony dla {name}",
+      "description": "Twój licznik został zaimportowany do Better Tauron eLicznik. Oryginalny wpis Tauron AMIplus jest tylko wyłączony i można go ponownie włączyć w razie wycofania. Po sprawdzeniu, że wszystko działa, usuń wyłączony wpis Tauron AMIplus i odinstaluj starą integrację."
+    },
+    "original_conflict": {
+      "title": "Tauron AMIplus ponownie włączony dla {name}",
+      "description": "Oryginalny wpis Tauron AMIplus jest ponownie włączony, podczas gdy Better Tauron eLicznik też obsługuje ten licznik. Zapisywanie statystyk jest wstrzymane, a obie integracje mogą tworzyć duplikaty encji. Zostaw tylko jedną włączoną; aby wycofać zmiany, najpierw usuń wpis Better Tauron eLicznik."
+    },
+    "yaml_block": {
+      "title": "Usuń stary blok YAML dla {name}",
+      "description": "Stary blok `sensor: - platform: tauron_amiplus` w pliku {file}, linia {line} jest nadal aktywny i stara platforma nadal odpytywa TAURON. Usuń ten blok i zrestartuj Home Assistant. Poniżej blok z ukrytymi danymi logowania i identyfikatorem licznika:\n\n{snippet}"
+    }
+  }
+}

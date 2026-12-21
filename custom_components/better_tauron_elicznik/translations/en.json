@@ -1,0 +1,172 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add Better Tauron eLicznik",
+        "description": "Choose how to set up your TAURON eLicznik meter.",
+        "menu_options": {
+          "import_original": "Import from Tauron AMIplus",
+          "import_yaml": "Import a legacy YAML meter",
+          "manual": "Manual setup"
+        }
+      },
+      "manual": {
+        "title": "TAURON eLicznik account",
+        "description": "Enter the credentials you use at elicznik.tauron-dystrybucja.pl. They are used only to read your meter data.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
+      },
+      "select_meter": {
+        "title": "Energy meter",
+        "description": "Choose the energy meter you want to configure.",
+        "data": {
+          "energy_meter_id": "Available energy meters"
+        }
+      },
+      "config_options": {
+        "title": "Configuration",
+        "description": "Select the data this integration should download. Enable only what you need.",
+        "data": {
+          "energy_meter_name": "Meter name shown in Home Assistant",
+          "show_generation_sensors": "Enable energy generation sensors and data",
+          "show_balanced_sensors": "Enable hourly balanced consumption/generation sensors",
+          "show_balanced_year_sensors": "Enable balanced sensors for the current year",
+          "show_12_months_sensors": "Enable last 12 months sensors",
+          "show_configurable_sensors": "Enable sensors for a configurable start date",
+          "show_configurable_sensors_date": "Start date for configurable sensors",
+          "store_statistics": "Store hourly statistics for the Energy dashboard"
+        }
+      },
+      "import_original": {
+        "title": "Import from Tauron AMIplus",
+        "description": "Choose the existing Tauron AMIplus entry to import. Its settings stay unchanged and are copied here.",
+        "data": {
+          "original_entry": "Tauron AMIplus entry"
+        }
+      },
+      "import_original_confirm": {
+        "title": "Confirm import",
+        "description": "Import {name}? The original Tauron AMIplus entry will be disabled (reversible; its files and data are never deleted), your device and entities move here with their entity ids and statistics intact. Delete the old entry and uninstall the old integration only after you verify everything works."
+      },
+      "import_yaml": {
+        "title": "Import legacy YAML meter",
+        "description": "Choose a legacy `platform: tauron_amiplus` sensor block to import.",
+        "data": {
+          "energy_meter_id": "Legacy YAML block"
+        }
+      },
+      "import_yaml_confirm": {
+        "title": "Confirm legacy import",
+        "description": "Import the legacy YAML meter from {file} line {line} ({name})? Its configuration is copied into a config entry; remove the old YAML block and restart Home Assistant so the old platform stops polling."
+      },
+      "reauth_confirm": {
+        "title": "Re-authenticate {name}",
+        "description": "Enter the new TAURON eLicznik credentials for this meter. Other settings stay unchanged.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Invalid username or password",
+      "cannot_connect": "Cannot connect to TAURON eLicznik",
+      "maintenance": "TAURON eLicznik is unavailable or under maintenance",
+      "rate_limited": "TAURON refused too many login attempts; wait and try again",
+      "no_meters": "No energy meters found in this account",
+      "invalid_meter_id": "Invalid energy meter ID",
+      "invalid_entry": "This entry is no longer available",
+      "missing_configurable_start_date": "Missing start date for configurable sensors",
+      "invalid_name": "Invalid name",
+      "future_start_date": "Start date cannot be in the future",
+      "start_date_too_old": "Start date is too old (maximum 5 years)"
+    },
+    "abort": {
+      "already_configured": "This energy meter is already configured",
+      "no_meters": "No energy meters found in this account",
+      "no_original_entries": "No importable Tauron AMIplus entry or legacy YAML block found",
+      "reauth_successful": "Re-authentication was successful"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Better Tauron eLicznik options",
+        "description": "Select the data this integration should download. Enable only what you need.",
+        "data": {
+          "show_generation_sensors": "Enable energy generation sensors and data",
+          "show_balanced_sensors": "Enable hourly balanced consumption/generation sensors",
+          "show_balanced_year_sensors": "Enable balanced sensors for the current year",
+          "show_12_months_sensors": "Enable last 12 months sensors",
+          "show_configurable_sensors": "Enable sensors for a configurable start date",
+          "show_configurable_sensors_date": "Start date for configurable sensors",
+          "store_statistics": "Store hourly statistics for the Energy dashboard"
+        }
+      }
+    },
+    "error": {
+      "missing_configurable_start_date": "Missing start date for configurable sensors",
+      "invalid_name": "Invalid name",
+      "future_start_date": "Start date cannot be in the future",
+      "start_date_too_old": "Start date is too old (maximum 5 years)"
+    }
+  },
+  "services": {
+    "download_statistics": {
+      "name": "Download statistics",
+      "description": "Download and store hourly statistics for a meter from a start date.",
+      "fields": {
+        "device_id": {
+          "name": "Target device",
+          "description": "The device to download statistics for."
+        },
+        "start_date": {
+          "name": "Start date",
+          "description": "Start date of statistics to download."
+        }
+      }
+    },
+    "clear_cache": {
+      "name": "Clear cache",
+      "description": "Clear the cached daily eLicznik data for a meter.",
+      "fields": {
+        "device_id": {
+          "name": "Target device",
+          "description": "The device whose cache should be cleared."
+        }
+      }
+    }
+  },
+  "issues": {
+    "api_unavailable": {
+      "title": "TAURON eLicznik is unavailable for {name}",
+      "description": "TAURON eLicznik did not answer with usable data (maintenance page, HTTP error, HTML or unexpected answer). Your last known values are kept and update automatically when eLicznik returns. Do not reinstall or re-enter your credentials. Details are in Download diagnostics."
+    },
+    "rate_limited": {
+      "title": "TAURON eLicznik login temporarily limited for {name}",
+      "description": "TAURON refused or limited logins for this meter. Better Tauron eLicznik stops logging in for a while and retries automatically; last known values remain visible. Check the eLicznik website if this persists."
+    },
+    "statistics_failed": {
+      "title": "Hourly statistics update failed for {name}",
+      "description": "Sensors keep updating, but writing hourly statistics failed. Check Download diagnostics for the reason. You can retry with the better_tauron_elicznik.download_statistics action."
+    },
+    "statistics_conflict": {
+      "title": "Another integration is writing statistics for {name}",
+      "description": "Tauron AMIplus, a legacy YAML platform or another Better Tauron eLicznik entry still uses this meter. Statistics writing is paused to avoid duplicate data. Delete or disable the other entry or remove the YAML block, then restart Home Assistant."
+    },
+    "original_left": {
+      "title": "Tauron AMIplus entry disabled for {name}",
+      "description": "Your meter was imported into Better Tauron eLicznik. The original Tauron AMIplus entry is only disabled and can be re-enabled if you roll back. After verifying everything works, delete the disabled Tauron AMIplus entry and uninstall the old integration."
+    },
+    "original_conflict": {
+      "title": "Tauron AMIplus re-enabled for {name}",
+      "description": "The original Tauron AMIplus entry is enabled again while Better Tauron eLicznik also covers this meter. Statistics writing is paused and both integrations may create duplicate entities. Keep only one enabled; to roll back, delete the Better Tauron eLicznik entry first."
+    },
+    "yaml_block": {
+      "title": "Remove the legacy YAML block for {name}",
+      "description": "The legacy `sensor: - platform: tauron_amiplus` block in {file} line {line} is still active and keeps the old platform polling. Delete that block and restart Home Assistant. The old block is shown below with credentials and meter id redacted:\n\n{snippet}"
+    }
+  }
+}

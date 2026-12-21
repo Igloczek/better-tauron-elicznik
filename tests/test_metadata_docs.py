@@ -199,6 +199,10 @@ def test_docs_exist_and_no_secret_examples() -> None:
     for phrase in ("private vulnerability reporting", "Never probe, fuzz", "local mocks"):
         assert phrase in security
     assert (ROOT / "tests" / "test_security.py").is_file()
+    for doc in ("AGENTS.md", "CONTRIBUTING.md", ".agents/skills/report-problem/SKILL.md"):
+        text = (ROOT / doc).read_text(encoding="utf-8")
+        assert "test_private_homeassistant_api" not in text
+        assert "tests/fixtures" not in text
     assert SAFE_DIAGNOSTIC_OPTION_KEYS
     assert CONF_METER_ID and CONF_TARIFF
 

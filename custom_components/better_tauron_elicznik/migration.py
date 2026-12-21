@@ -8,12 +8,13 @@ from collections.abc import Iterable
 from typing import Any
 
 import yaml
-from homeassistant.config import config_per_platform, extract_domain_configs
+from homeassistant.config import async_hass_config_yaml, config_per_platform, extract_domain_configs
 from homeassistant.config_entries import ConfigEntry, ConfigEntryDisabler
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.entity import entity_sources
 from homeassistant.loader import IntegrationNotFound, async_get_integration
 
 from . import issues
@@ -29,8 +30,6 @@ from .const import (
     CONF_STORE_STATISTICS,
     DEFAULT_OPTIONS,
     DOMAIN,
-    MAX_PASSWORD_LENGTH,
-    MAX_USERNAME_LENGTH,
     ORIGINAL_DOMAIN,
     DATA_YAML_BLOCKS,
 )
@@ -125,9 +124,10 @@ async def _async_adopt_yaml_entities(
     meter_id: str,
 ) -> None:
     """Adopt orphan registry rows from a legacy YAML platform once its entities are unloaded."""
+    if yaml_block_for_entry(hass, entry) is not None:
+        return
     prefix = f"tauron-yaml-{meter_id}-"
-    # Orphans from an active YAML platform are still present in the state machine: wait until
-    # the user removes the block and restarts, then retry on setup.
+    loaded_entities = entity_sources(hass)
     for reg_entry in list(registry.entities.values()):
         if (
             reg_entry.platform != ORIGINAL_DOMAIN
@@ -135,7 +135,7 @@ async def _async_adopt_yaml_entities(
             or not reg_entry.unique_id.startswith(prefix)
         ):
             continue
-        if hass.states.get(reg_entry.entity_id) is not None:
+        if reg_entry.entity_id in loaded_entities:
             continue
         target_unique_id = "tauron-" + reg_entry.unique_id.removeprefix("tauron-yaml-")
         if registry.async_get_entity_id(reg_entry.domain, DOMAIN, target_unique_id) is not None:
@@ -237,6 +237,19 @@ def _location(hass: HomeAssistant, item: Any) -> tuple[str, str]:
     return str(file), "?" if line is None else str(line)
 
 
+async def async_load_original_yaml(hass: HomeAssistant) -> None:
+    """Lazily scan Home Assistant's YAML config when the integration setup did not run."""
+    if DATA_YAML_BLOCKS in hass.data:
+        return
+    try:
+        config = await async_hass_config_yaml(hass)
+    except Exception:
+        _LOGGER.debug("Could not read configuration.yaml for legacy YAML detection")
+        hass.data.setdefault(DATA_YAML_BLOCKS, [])
+        return
+    async_find_original_yaml(hass, dict(config))
+
+
 def async_find_original_yaml(hass: HomeAssistant, config: dict[str, Any]) -> list[YamlBlock]:
     """Find legacy `sensor: - platform: tauron_amiplus` blocks from HA's loaded config dict."""
     blocks: list[YamlBlock] = []
@@ -313,8 +326,8 @@ def entry_data_from_yaml(block: YamlBlock) -> dict[str, Any]:
     config = block.config
     meter_id = valid_meter_id(config.get(CONF_METER_ID)) or ""
     meter_name = bounded_meter_name(config.get(CONF_METER_NAME) or config.get("name") or meter_id, meter_id)
-    username = str(config.get(CONF_USERNAME) or "")[:MAX_USERNAME_LENGTH]
-    password = str(config.get(CONF_PASSWORD) or "")[:MAX_PASSWORD_LENGTH]
+    username = str(config.get(CONF_USERNAME) or "")
+    password = str(config.get(CONF_PASSWORD) or "")
     return {
         CONF_USERNAME: username,
         CONF_PASSWORD: password,

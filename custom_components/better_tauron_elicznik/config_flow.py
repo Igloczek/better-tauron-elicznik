@@ -34,6 +34,7 @@ from .exceptions import (
 )
 from .migration import (
     async_disable_original,
+    async_load_original_yaml,
     entry_data_from_yaml,
     entry_data_meter_id,
     importable_original_entries,
@@ -74,6 +75,7 @@ class TauronConfigFlow(ConfigFlow, domain=DOMAIN):
             self._auth = None
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        await async_load_original_yaml(self.hass)
         menu = []
         if importable_original_entries(self.hass):
             menu.append("import_original")
@@ -85,8 +87,8 @@ class TauronConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_manual(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
-            username = str(user_input[CONF_USERNAME]).strip()
-            password = str(user_input[CONF_PASSWORD])
+            username = str(user_input.get(CONF_USERNAME, "")).strip()
+            password = str(user_input.get(CONF_PASSWORD, ""))
             auth: TauronAuth | None = None
             try:
                 if (
@@ -392,7 +394,7 @@ class TauronConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             username = str(user_input.get(CONF_USERNAME, entry.data.get(CONF_USERNAME, ""))).strip()
-            password = str(user_input[CONF_PASSWORD])
+            password = str(user_input.get(CONF_PASSWORD, ""))
             auth: TauronAuth | None = None
             try:
                 if (

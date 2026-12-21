@@ -178,11 +178,12 @@ deleted. Your original `tauron_amiplus` files, entry data, options and session s
    If a target unique ID already exists here, the new entry's entity wins and the old YAML entity
    is skipped.
 5. Only after you verify everything works in **Settings → Repairs**, delete the disabled Tauron
-   AMIplus entry and uninstall the old integration. Deleting our imported entry instead rolls
-   back: the device and entities return to the disabled original entry with their IDs preserved
-   and the original is re-enabled if it is still installed. Re-enabling the original while this
-   integration also covers the meter raises an `original_conflict` Repairs issue and pauses
-   statistics writing until only one entry is active.
+   AMIplus entry and uninstall the old integration. Deleting a config-entry import's fork entry
+   instead rolls back: the device and entities return to the disabled original entry with their
+   IDs preserved and the original is re-enabled if it is still installed. YAML-origin rollback is
+   one-way (see [FORK.md](FORK.md#legacy-yaml)). Re-enabling the original while this integration
+   also covers the meter raises an `original_conflict` Repairs issue and pauses statistics
+   writing until only one entry is active.
 
 Only one integration may write `tauron_importer` statistics per meter. While an enabled original
 entry, an active legacy YAML block or a second Better Tauron eLicznik entry covers the same
@@ -212,7 +213,7 @@ Better Tauron eLicznik**):
 
 | Action | Fields | Description |
 | --- | --- | --- |
-| `better_tauron_elicznik.download_statistics` | `device_id` (device selector), `start_date` (date) | Fetches hourly data from `start_date` onwards and writes hours not yet present in long-term statistics for that meter |
+| `better_tauron_elicznik.download_statistics` | `device_id` (device selector), `start_date` (date) | Fetches hourly data from `start_date` onwards and writes/updates hourly statistics from that date, anchoring the cumulative sum at the previous row |
 | `better_tauron_elicznik.clear_cache` | `device_id` (device selector) | Clears the in-memory and persistent daily data cache for that meter |
 
 Both actions validate that the device belongs to this integration and raise a clear validation

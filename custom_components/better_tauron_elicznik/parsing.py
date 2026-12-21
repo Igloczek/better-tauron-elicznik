@@ -6,6 +6,7 @@ import json
 import math
 import re
 from dataclasses import dataclass, field
+from datetime import date as date_type
 from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import urlsplit
@@ -167,7 +168,7 @@ def _is_login_action(action: str) -> bool:
     except ValueError:
         return False
     host = (parsed.hostname or "").lower()
-    path = parsed.path.lower()
+    path = "/" + parsed.path.lstrip("/").lower()
     if host in _LOGIN_HOSTS or (host in TRUSTED_HTTPS_HOSTS and host.startswith("logowanie.")):
         return True
     return (
@@ -355,14 +356,30 @@ def normalize_chart_payload(payload: Any, day_date: str | None = None) -> Normal
             complete = False
             continue
         date = str(item.get("Date") or day_date or "")
+        if len(date) != 10:
+            complete = False
+            continue
         try:
-            hour = int(item.get("Hour") or index + 1)
-        except (TypeError, ValueError):
+            date_type.fromisoformat(date)
+        except ValueError:
+            complete = False
+            continue
+        raw_hour = item.get("Hour")
+        if raw_hour in (None, ""):
             hour = index + 1
+        else:
+            try:
+                hour = int(raw_hour)
+            except (TypeError, ValueError):
+                complete = False
+                continue
+        if not 1 <= hour <= 24:
+            complete = False
+            continue
         zone_value = item.get("Zone")
         zone = str(zone_value)[:32] if zone_value is not None else default_zone
         entries.append(
-            HourlyEntry(date=date[:10], hour=hour, zone=zone, ec=ec, status=str(item.get("Status"))[:16])
+            HourlyEntry(date=date, hour=hour, zone=zone, ec=ec, status=str(item.get("Status"))[:16])
         )
     return NormalizedDay(entries=entries, zone_names=zone_names, complete=complete)
 

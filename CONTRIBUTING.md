@@ -53,7 +53,7 @@ New integrations changes follow the modern Home Assistant style: typed config en
 runtime data, `DataUpdateCoordinator`, `RestoreEntity` with last-known-good values, typed
 exceptions mapped to `ConfigEntryAuthFailed` or `UpdateFailed`, Repairs issues, redacted
 diagnostics, translations in `strings.json` and `translations/{en,pl}.json`, and only public Home
-Assistant APIs (`tests/test_private_homeassistant_api.py` enforces the allowlist).
+Assistant APIs only.
 
 Never add a scheduled/cron GitHub Actions workflow. CI workflows run on push/pull request (the
 test matrix, hassfest, HACS) and on published releases; Dependabot updates only the
@@ -65,7 +65,7 @@ Never commit real TAURON eLicznik credentials, passwords, usernames or email add
 cookies (`PHPSESSID`, `ASP.NET_SessionId`), CSRF/verification tokens, session stores, meter IDs
 or meter names, real consumption/generation histories, IP/MAC addresses or personal paths.
 Scrub captured responses first and store only synthetic or scrubbed fixtures under
-`tests/fixtures/`. Logs and diagnostics must never contain those values; tests inject fake
+synthetic test helpers under `tests/`. Logs and diagnostics must never contain those values; tests inject fake
 sentinels and assert they are absent. Adversarial/security tests run only against our own code,
 local mocks and fixtures (never live TAURON servers); see [SECURITY.md](SECURITY.md).
 

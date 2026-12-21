@@ -233,6 +233,8 @@ def test_models_edge_cases() -> None:
     assert Dataset.from_cache({"entries": [["bad"]]}) is None
     assert Dataset.from_cache({"entries": [["2026-12-20", 0, "1", 1.0]]}) is None
     assert Dataset.from_cache({"entries": [["2026-12-20", 1, "1", "bad"]]}) is None
+    assert Dataset.from_cache({"entries": [["not-a-date", 1, "1", 1.0]]}) is None
+    assert Dataset.from_cache({"entries": [["2026-1-1", 1, "1", 1.0]]}) is None
     valid = {"entries": [["2026-12-20", 1, "1", 1.0]], "zone_names": {"1": "T1"}}
     assert Dataset.from_cache(valid) is not None
     bundle = DataSetBundle(yearly=dataset(), last_12_months_hourly=dataset(), configurable_hourly=dataset())
@@ -264,8 +266,21 @@ def test_parsing_edge_cases() -> None:
     assert normalize_chart_payload(empty_values, "2026-12-20").entries == []
     all_data_none = {"data": {"allData": None, "values": "bad"}}
     assert normalize_chart_payload(all_data_none, "2026-12-20").entries == []
-    bad_hour = {"data": {"allData": [{"EC": 1.0, "Date": "2026-12-20", "Hour": "bad", "Status": "0"}]}}
-    assert normalize_chart_payload(bad_hour, "2026-12-20").entries[0].hour == 1
+    for item in (
+        {"EC": 1.0, "Date": "2026-12-20", "Hour": "bad", "Status": "0"},
+        {"EC": 1.0, "Date": "2026-12-20", "Hour": 0, "Status": "0"},
+        {"EC": 1.0, "Date": "2026-12-20", "Hour": 25, "Status": "0"},
+        {"EC": 1.0, "Date": "not-a-date", "Hour": 1, "Status": "0"},
+        {"EC": 1.0, "Date": "2026-1-1", "Hour": 1, "Status": "0"},
+    ):
+        bad = normalize_chart_payload({"data": {"allData": [item]}}, "2026-12-20")
+        assert bad.entries == []
+        assert bad.complete is False
+    missing_hour = normalize_chart_payload(
+        {"data": {"allData": [{"EC": 1.0, "Date": "2026-12-20", "Status": "0"}]}}, "2026-12-20"
+    )
+    assert missing_hour.entries[0].hour == 1
+    assert missing_hour.complete is True
     assert parse_reading_payload({"data": [{"C": "bad"}]}) is None
     with patch.object(parsing, "MAX_READINGS", 2):
         assert parse_reading_payload(reading_payload()) is not None
@@ -286,12 +301,12 @@ def test_parsing_parser_exception_fallbacks(monkeypatch: pytest.MonkeyPatch) -> 
 
 
 def test_option_flow_edge_helpers() -> None:
-    assert _date_value("not-a-date") == "not-a-date"
+    assert _date_value("not-a-date") is None
     assert validate_config_options({CONF_METER_NAME: "x" * (MAX_METER_NAME_LENGTH + 1)}) == {
         CONF_METER_NAME: "invalid_name"
     }
     assert normalize_config_options({})[CONF_SHOW_GENERATION] is False
-    assert normalize_config_options({CONF_SHOW_CONFIGURABLE_DATE: "bad"})[CONF_SHOW_CONFIGURABLE_DATE] == "bad"
+    assert normalize_config_options({CONF_SHOW_CONFIGURABLE_DATE: "bad"})[CONF_SHOW_CONFIGURABLE_DATE] is None
     schema = build_options_schema({CONF_SHOW_CONFIGURABLE_DATE: "2026-01-02"})
     assert schema is not None
     raw_schema = build_options_schema({CONF_SHOW_CONFIGURABLE_DATE: "bad"})
@@ -723,13 +738,22 @@ async def test_entity_edge_paths(hass: HomeAssistant, monkeypatch: pytest.Monkey
         "async_get_last_extra_data",
         AsyncMock(
             return_value=entity_module.TauronStoredExtraData(
-                5.0, {"data_range": "2026-12-19"}, True, "2026-12-20T01:02:03+00:00"
+                5.0,
+                {
+                    "data_range": "2026-12-19",
+                    "zone_consumption": 2.0,
+                    "sum_consumption": float("nan"),
+                    "evil": "x",
+                },
+                True,
+                "2026-12-20T01:02:03+00:00",
             )
         ),
     ):
         await sensor_keep.async_added_to_hass()
     assert sensor_keep._stale_since == "2026-12-20T01:02:03+00:00"
     assert sensor_keep.extra_restore_state_data.as_dict()["stale_since"] == "2026-12-20T01:02:03+00:00"
+    assert sensor_keep._params == {"data_range": "2026-12-19", "zone_consumption": 2.0}
 
     coordinator.data = raw_data()
     sensor_err = sensor_module.TauronSensor(coordinator, TYPE_CONSUMPTION_DAILY, "Daily", None)
@@ -758,6 +782,21 @@ async def test_entity_edge_paths(hass: HomeAssistant, monkeypatch: pytest.Monkey
     ):
         await sensor3._async_restore_last_known_good()
     assert sensor3.native_value is None
+    sensor_nan = sensor_module.TauronSensor(coordinator, TYPE_CONSUMPTION_DAILY, "Daily", None)
+    sensor_nan.hass = hass
+    sensor_nan.entity_id = "sensor.edge_daily_nan"
+    with patch.object(
+        sensor_nan,
+        "async_get_last_extra_data",
+        AsyncMock(return_value=entity_module.TauronStoredExtraData(float("nan"), {}, True, None)),
+    ), patch.object(sensor_nan, "async_get_last_state", AsyncMock(return_value=None)):
+        await sensor_nan._async_restore_last_known_good()
+    assert sensor_nan.native_value is None
+    with patch.object(sensor_nan, "async_get_last_extra_data", AsyncMock(return_value=None)), patch.object(
+        sensor_nan, "async_get_last_state", AsyncMock(return_value=State("sensor.edge_daily_nan", "nan"))
+    ):
+        await sensor_nan._async_restore_last_known_good()
+    assert sensor_nan.native_value is None
     await coordinator.async_shutdown()
 
 
@@ -953,12 +992,14 @@ async def test_statistics_conflict_and_update_edge_paths(hass: HomeAssistant, mo
         if calls["n"] == 1:
             raise RuntimeError("series failed")
 
+    updater2._previous_record = AsyncMock(return_value=None)  # type: ignore[method-assign]
     monkeypatch.setattr(updater2, "update_stats", AsyncMock(side_effect=update_stats_side_effect))
     with pytest.raises(HomeAssistantError):
         await updater2.update_all(raw_data(), start_date=datetime(2026, 12, 1, tzinfo=timezone.utc))
     assert updater2.health is not None
     updater2.update_stats = AsyncMock(return_value=None)
     updater2.client.async_get_range = AsyncMock(side_effect=[consumption_range, None])
+    updater2._previous_record = AsyncMock(return_value=None)  # type: ignore[method-assign]
     await updater2.update_all(raw_data(), start_date=date(2026, 12, 1))
 
     # update_stats zone filtering
@@ -1028,12 +1069,81 @@ async def _menu_flow(hass: HomeAssistant) -> str:
     return result["flow_id"]
 
 
+async def test_config_flow_lazy_loads_yaml_blocks(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    config = {
+        "sensor": [
+            {
+                "platform": ORIGINAL_DOMAIN,
+                CONF_METER_ID: "5555_6666",
+                CONF_USERNAME: USERNAME,
+                CONF_PASSWORD: PASSWORD,
+                "monitored_variables": [],
+            }
+        ]
+    }
+    hass.data.pop(DATA_YAML_BLOCKS, None)
+    monkeypatch.setattr(migration, "async_hass_config_yaml", AsyncMock(return_value=config))
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    assert "import_yaml" in result["menu_options"]
+    assert [migration.yaml_block_meter_id(block) for block in migration.importable_yaml_blocks(hass)] == ["5555_6666"]
+
+    hass.data.pop(DATA_YAML_BLOCKS, None)
+    monkeypatch.setattr(migration, "async_hass_config_yaml", AsyncMock(side_effect=RuntimeError("boom")))
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    assert "import_yaml" not in result["menu_options"]
+    assert hass.data.get(DATA_YAML_BLOCKS) == []
+
+
+async def test_login_saves_only_session_cookies(hass: HomeAssistant, hass_storage: dict) -> None:
+    session = FakeSession()
+    session.route("GET", lambda url: url.path == "/login", FakeResponse(text=LOGIN_HTML))
+    session.route(
+        "POST",
+        lambda url: url.path == "/realms/ext/login-act",
+        lambda m, u, d, s: (
+            set_cookie(s, COOKIE_NAME, COOKIE_VALUE, str(u)),
+            set_cookie(s, "KEYCLOAK_IDENTITY", "oidc-token", str(u)),
+            FakeResponse(text=meter_page()),
+        )[2],
+    )
+    store = SessionStore(hass, "cookie-allow")
+    auth = TauronAuth(
+        hass,
+        USERNAME,
+        PASSWORD,
+        entry_id="cookie-allow",
+        session=session,
+        session_store=store,
+        throttle_store=ThrottleStore(hass, "cookie-allow"),
+    )
+    await auth.async_discover_meters()
+    assert await store.async_load_cookies() == {COOKIE_NAME: COOKIE_VALUE}
+
+
+async def test_unload_closes_private_session(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(TauronClient, "async_fetch", AsyncMock(return_value=raw_data()))
+    entry = make_entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    client = entry.runtime_data.coordinator.client
+    session = FakeSession()
+    client.auth._session = session
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert session.closed is True
+    assert client.auth._session is None
+
+
 async def test_config_flow_edge_paths(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
     factory = EdgeAuthFactory().install(monkeypatch)
     # invalid manual input
     flow_id = await _menu_flow(hass)
     result = await hass.config_entries.flow.async_configure(flow_id, {"next_step_id": "manual"})
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"username": "", "password": ""})
+    assert result["errors"] == {"base": "invalid_auth"}
+    manual_handler = _handler(hass, result["flow_id"])
+    result = await manual_handler.async_step_manual({"username": USERNAME})
     assert result["errors"] == {"base": "invalid_auth"}
 
     # direct handler abort branches on a fresh menu flow
@@ -1137,24 +1247,7 @@ async def test_config_flow_edge_paths(hass: HomeAssistant, monkeypatch: pytest.M
     # discovery yaml invalid id
     result = await handler4.async_step_integration_discovery({"yaml_block": "bad id"})
     assert result["reason"] == "no_original_entries"
-    # long credentials returned by YAML helper abort import
-    monkeypatch.setattr(
-        config_flow_module,
-        "entry_data_from_yaml",
-        lambda block: {
-            CONF_USERNAME: "x" * 300,
-            CONF_PASSWORD: "p",
-            CONF_METER_ID: "7777_1111",
-            CONF_METER_NAME: "Long",
-            "tariff": "unknown",
-        },
-    )
-    result = await handler4._async_import_yaml(block)
-    assert result["reason"] == "no_original_entries"
-    monkeypatch.undo()
-    # re-apply auth fake after undo for following reauth tests
-    factory = EdgeAuthFactory().install(monkeypatch)
-    # long username yaml import check removed; valid entry continues (unique id conflict aborts)
+    # oversized legacy credentials abort YAML import before truncation
     long_block = YamlBlock(
         key="sensor",
         config={CONF_METER_ID: "8888_9999", CONF_USERNAME: "x" * 300, CONF_PASSWORD: PASSWORD},
@@ -1162,6 +1255,19 @@ async def test_config_flow_edge_paths(hass: HomeAssistant, monkeypatch: pytest.M
         line="2",
     )
     result = await handler4._async_import_yaml(long_block)
+    assert result["reason"] == "no_original_entries"
+    valid_block = YamlBlock(
+        key="sensor",
+        config={
+            CONF_METER_ID: "8888_9999",
+            CONF_USERNAME: USERNAME,
+            CONF_PASSWORD: PASSWORD,
+            CONF_METER_NAME: "Valid",
+        },
+        file="configuration.yaml",
+        line="2",
+    )
+    result = await handler4._async_import_yaml(valid_block)
     assert result["type"] == "create_entry" or result["reason"] == "already_configured"
     # cleanup existing entry for yaml import to avoid duplicate unique id interfering later
     hass.data[DATA_YAML_BLOCKS] = []

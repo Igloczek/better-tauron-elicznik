@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date as date_type, datetime
 from enum import StrEnum
 from typing import Any
 
@@ -91,12 +91,18 @@ class Dataset:
                 if not isinstance(item, list) or len(item) != 4:
                     return None
                 date, hour, zone, ec = item
+                date_value = str(date)
                 hour_value = int(hour)
                 ec_value = float(ec)
-                if not 1 <= hour_value <= 24 or not math.isfinite(ec_value):
+                if (
+                    len(date_value) != 10
+                    or not 1 <= hour_value <= 24
+                    or not math.isfinite(ec_value)
+                ):
                     return None
+                date_type.fromisoformat(date_value)
                 entries.append(
-                    HourlyEntry(str(date)[:10], hour_value, str(zone)[:32], ec_value)
+                    HourlyEntry(date_value, hour_value, str(zone)[:32], ec_value)
                 )
             zone_names = {
                 str(k)[:32]: str(v)[:64]

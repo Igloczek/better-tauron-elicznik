@@ -153,11 +153,12 @@ class TauronEntity(CoordinatorEntity["TauronCoordinator"], SensorEntity, Restore
             and data.get("value") is not None
         ):
             try:
-                self._value = float(data["value"])
+                parsed_value = float(data["value"])
+                self._value = parsed_value if math.isfinite(parsed_value) else None
             except (TypeError, ValueError):
                 self._value = None
             if self._value is not None:
-                self._params = dict(data.get("params") or {})
+                self._params = _allowed_restore_attrs(dict(data.get("params") or {}))
                 self._has_value = True
                 self._stale = True
                 restored_since = data.get("stale_since")
@@ -173,6 +174,8 @@ class TauronEntity(CoordinatorEntity["TauronCoordinator"], SensorEntity, Restore
         try:
             value = float(last_state.state)
         except (TypeError, ValueError):
+            return
+        if not math.isfinite(value):
             return
         self._value = value
         self._params = _allowed_restore_attrs(dict(last_state.attributes))

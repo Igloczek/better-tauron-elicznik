@@ -31,6 +31,7 @@ from custom_components.better_tauron_elicznik.migration import (
     infer_options_from_monitored,
     redacted_yaml_snippet,
 )
+from custom_components.better_tauron_elicznik.parsing import YamlBlock
 from custom_components.better_tauron_elicznik.store import SessionStore
 from tests.const import COOKIE_NAME, COOKIE_VALUE, DEFAULT_OPTIONS, ENTRY_DATA, METER_ID, PASSWORD, USERNAME
 from tests.harness import MockConfigEntry
@@ -277,7 +278,9 @@ async def test_original_left_and_conflict_issues_follow_original_state(hass: Hom
     assert registry.async_get_issue(DOMAIN, issues.issue_id(issues.ORIGINAL_CONFLICT, new.entry_id)) is not None
 
 
-async def test_yaml_platform_orphan_entities_adopt_when_unloaded(hass: HomeAssistant) -> None:
+async def test_yaml_platform_orphan_entities_adopt_when_unloaded(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
     new = new_entry()
     new.add_to_hass(hass)
     registry = er.async_get(hass)
@@ -288,15 +291,24 @@ async def test_yaml_platform_orphan_entities_adopt_when_unloaded(hass: HomeAssis
         config_entry=None,
         suggested_object_id="tauron_daily",
     )
-    # An active legacy YAML platform has a loaded state: adoption waits.
-    hass.states.async_set(orphan.entity_id, "1.0")
+    # While the legacy YAML block is still configured, adoption waits.
+    hass.data[DATA_YAML_BLOCKS] = [
+        YamlBlock(key="sensor", config={CONF_METER_ID: METER_ID}, file="configuration.yaml", line="1")
+    ]
     await async_adopt_original_entities(hass, new)
     still = registry.async_get(orphan.entity_id)
     assert still is not None
     assert still.platform == ORIGINAL_DOMAIN
     assert still.config_entry_id is None
-    # After removing the YAML block and restarting, the old state is gone: adopt preserving ID.
-    hass.states.async_remove(orphan.entity_id)
+    hass.data[DATA_YAML_BLOCKS] = []
+    # A loaded legacy entity source also makes adoption wait.
+    sources = {orphan.entity_id: "tauron_amiplus"}
+    monkeypatch.setattr(migration, "entity_sources", lambda hass: sources)
+    await async_adopt_original_entities(hass, new)
+    assert registry.async_get(orphan.entity_id).platform == ORIGINAL_DOMAIN
+    # A restored unavailable state without a loaded source (normal after restart) adopts.
+    sources.clear()
+    hass.states.async_set(orphan.entity_id, "unavailable", {"restored": True})
     await async_adopt_original_entities(hass, new)
     moved = registry.async_get(orphan.entity_id)
     assert moved is not None

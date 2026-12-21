@@ -49,9 +49,7 @@ def _date_value(value: Any) -> str | None:
     parsed = parse_date(value)
     if parsed is not None:
         return parsed.isoformat()
-    if value is None or value == "":
-        return None
-    return str(value)
+    return None
 
 
 def normalize_config_options(

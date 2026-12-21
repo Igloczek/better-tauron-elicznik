@@ -161,6 +161,14 @@
   known value during outages instead of disappearing.
 - **Statistics updates no longer discard fresh sensor data or stop other statistics.** Each
   statistic is written in isolation; a failure surfaces as a Repairs issue and in diagnostics.
+- **Manual statistics download actually refills the requested range.** `download_statistics`
+  anchors the cumulative sum at the row before `start_date` and rewrites the hourly entries from
+  there, so gaps, corrections and deleted history can be restored.
+- **Legacy YAML adoption covers real YAML-platform rows.** Registry rows with no config entry
+  (`tauron-yaml-<meter>-<type>`) are adopted with entity IDs preserved once the old YAML block
+  and its loaded entities are gone; malformed `Hour`/`Date` values are rejected as incomplete
+  instead of breaking statistics, and restored extra attributes/values are validated
+  (finite numbers, allowlisted attributes).
 - **Statistics single-writer guard.** The fork refuses to write `tauron_importer` statistics
   while an enabled original entry, an active legacy YAML block or a second fork entry covers the
   same meter, and explains the conflict in **Settings → Repairs** instead of writing duplicates.

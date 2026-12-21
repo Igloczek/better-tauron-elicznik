@@ -1,7 +1,7 @@
 """External statistics compatibility, DST fold, continuity and conflict tests."""
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -328,3 +328,72 @@ async def test_statistics_conflict_detects_other_writers(hass) -> None:
     block = SimpleNamespace(config={CONF_METER_ID: METER_ID})
     hass.data["better_tauron_elicznik_yaml_blocks"] = [block]
     assert StatisticsUpdater.statistics_conflict(hass, own) == "yaml_platform"
+
+
+async def test_previous_record_shapes_and_errors(monkeypatch) -> None:
+    updater = StatisticsUpdater(None, FakeClient(), entry())  # type: ignore[arg-type]
+    first = HourlyEntry("2026-12-20", 1, "1", 1.0)
+
+    def fake_get_instance(results):
+        class Instance:
+            async_add_executor_job = AsyncMock(return_value=results)
+
+        return lambda hass: Instance()
+
+    monkeypatch.setattr(stats_module, "get_instance", fake_get_instance([]))
+    assert await updater._previous_record("stat", first) is None
+    monkeypatch.setattr(stats_module, "get_instance", fake_get_instance({"stat": "not-a-list"}))
+    assert await updater._previous_record("stat", first) is None
+    monkeypatch.setattr(
+        stats_module,
+        "get_instance",
+        fake_get_instance({"stat": ["bad", {"no_start": 1}, {"start": 2, "sum": 20.0}]}),
+    )
+    assert await updater._previous_record("stat", first) == {"start": 2, "sum": 20.0}
+    monkeypatch.setattr(stats_module, "get_instance", fake_get_instance({"stat": ["bad", {"no_start": 1}]}))
+    assert await updater._previous_record("stat", first) is None
+    class Failing:
+        async_add_executor_job = AsyncMock(side_effect=RuntimeError("boom"))
+    monkeypatch.setattr(stats_module, "get_instance", lambda hass: Failing())
+    assert await updater._previous_record("stat", first) is None
+
+
+async def test_manual_download_backfills_from_previous_sum(monkeypatch) -> None:
+    rows: list[dict] = []
+    monkeypatch.setattr(
+        stats_module,
+        "async_add_external_statistics",
+        lambda hass, metadata, data: rows.extend(data),
+    )
+    cl = FakeClient()
+    range_calls: list[tuple] = []
+
+    async def get_range(kind, start, end):
+        range_calls.append((kind, start, end))
+        return Dataset(
+            entries=[
+                HourlyEntry("2026-12-01", 1, "1", 1.0),
+                HourlyEntry("2026-12-20", 1, "1", 2.0),
+            ],
+            zone_names={"1": "T"},
+        )
+
+    cl.async_get_range = get_range  # type: ignore[method-assign]
+    updater = StatisticsUpdater(None, cl, entry())  # type: ignore[arg-type]
+    updater._now = lambda: NOW
+    monkeypatch.setattr(updater, "get_last_stats_date", AsyncMock(return_value=NOW))
+    previous = AsyncMock(return_value={"start": "prior", "sum": 50.0})
+    monkeypatch.setattr(updater, "_previous_record", previous)
+    monkeypatch.setattr(updater, "_latest_record", AsyncMock(side_effect=AssertionError("no latest anchor")))
+    data = RawData(
+        tariff=TARIFF,
+        consumption=DataSetBundle(last_30_days_hourly=make_dataset(count=1)),
+        generation=DataSetBundle(),
+        fetched_at=NOW,
+    )
+    await updater.update_all(data, start_date=date(2026, 12, 1))
+    assert range_calls and range_calls[0][1] == date(2026, 12, 1)
+    assert previous.await_count == 1
+    assert [row["state"] for row in rows] == [1.0, 2.0]
+    assert [row["sum"] for row in rows] == [51.0, 53.0]
+    assert rows[0]["start"].date().isoformat() == "2026-12-01"

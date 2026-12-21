@@ -202,7 +202,7 @@ posting.
 
 1. Treat the report's data block as a fixture candidate: versions, options, redacted diagnostics,
    repairs, entity states, relevant logs.
-2. Build a synthetic or scrubbed fixture under `tests/fixtures/` and write a failing pytest test
+2. Build a synthetic or scrubbed fixture or test helper under `tests/` and write a failing pytest test
    first (through Home Assistant setup/flow or the client/statistics layer, whichever layer owns
    the bug).
 3. Fix it with tests passing on both Home Assistant legs (`scripts/verify --ci`); if it cannot be

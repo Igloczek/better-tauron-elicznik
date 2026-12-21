@@ -34,7 +34,7 @@ scripts/guard <base>       # before alpha (origin/master) and stable release (la
 ```
 
 - Only `verify: --ci passed` is green; `INCOMPLETE` (skipped leg or PyPI unreadable) is not. HA legs: latest `pytest-homeassistant==2026.12.2`, minimum `pytest-homeassistant-custom-component==0.13.363` (HA 2026.9.0), Python 3.14. If `--ci` flags the pin, bump it first and rebase.
-- Scripts are Bun + TypeScript, zero third-party runtime deps (`scripts/verify`, `scripts/guard`, `scripts/delete_shipped_prereleases.ts`), tested with `bun test`. No scheduled/cron CI. Public HA APIs only (`tests/test_private_homeassistant_api.py`); fix types with narrowing. Sync manifest requirements with `requirements_test.txt`; minimum HA changes touch `hacs.json`, `requirements_test_min.txt`, tests, README. Red first; fake eLicznik, never real API/account/meter. Markdown-only docs go to `master` (README needs `--ci`). Host: never `docker system df` or Docker disk accounting; large scratch in `$TMPDIR`, not `/tmp`; delete big artifacts.
+- Scripts are Bun + TypeScript, zero third-party runtime deps (`scripts/verify`, `scripts/guard`, `scripts/delete_shipped_prereleases.ts`), tested with `bun test`. No scheduled/cron CI. Public HA APIs only; fix types with narrowing. Sync manifest requirements with `requirements_test.txt`; minimum HA changes touch `hacs.json`, `requirements_test_min.txt`, tests, README. Red first; fake eLicznik, never real API/account/meter. Markdown-only docs go to `master` (README needs `--ci`). Host: never `docker system df` or Docker disk accounting; large scratch in `$TMPDIR`, not `/tmp`; delete big artifacts.
 
 ## Live Home Assistant (maintainer's gate)
 

@@ -28,7 +28,9 @@ compatibility surface is documented in [FORK.md](../FORK.md); the release gate a
   `disabled_by` when `disabled_by == CONFIG_ENTRY` and never takes over from a loadable original.
   Deleting the imported entry restores registry ownership to the disabled original and
   re-enables it when installed. Legacy YAML blocks (`platform: tauron_amiplus`) are detected with
-  `config_per_platform(config, "sensor")` in `async_setup` and imported with inferred options; a
+  `config_per_platform(config, "sensor")` in `async_setup` and lazily from
+  `configuration.yaml` when the config flow opens for a pure-YAML install, and imported with
+  inferred options; a
   `yaml_block` Repair lists the redacted file/line block to remove and restart. Registry rows
   from an unloaded legacy YAML platform (platform `tauron_amiplus`, no config entry, unique IDs
   `tauron-yaml-<meter>-<type>`) are adopted into the new entry with IDs
@@ -104,7 +106,8 @@ compatibility surface is documented in [FORK.md](../FORK.md); the release gate a
   datasets are skipped; balanced series include only hours present in both consumption and
   generation keyed by `(Date, Hour)`, excluding unpaired hours (counted in health). Each
   statistic is written in isolation. Statistics are not written while another enabled writer
-  covers the same meter (single-writer guard).
+  covers the same meter (single-writer guard). An explicit `start_date` backfill anchors the
+  cumulative sum at the last row before the range and rewrites entries from that date onward.
 - `services.py` + `services.yaml`: `better_tauron_elicznik.download_statistics` (`device_id`,
   `start_date`) refills statistics from the date and `better_tauron_elicznik.clear_cache`
   (`device_id`) clears memory and persistent cache. Device IDs are validated as devices of this

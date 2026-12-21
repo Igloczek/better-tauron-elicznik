@@ -108,6 +108,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: TauronConfigEntry) -> bo
     )
     coordinator = TauronCoordinator(hass, entry, client, health)
     entry.runtime_data = TauronRuntimeData(coordinator=coordinator)
+    entry.async_on_unload(client.auth.async_close)
     await client.async_initialize()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(async_reload_entry))

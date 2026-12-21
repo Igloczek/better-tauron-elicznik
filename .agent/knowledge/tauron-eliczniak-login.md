@@ -1,7 +1,8 @@
 # eLicznik login/session knowledge
 
 - Login is the TAURON Keycloak form flow (moved from CAS to Keycloak upstream in PR #270); it
-  needs its own `async_create_clientsession` cookie jar and stores only TAURON-domain cookies.
+  needs its own `async_create_clientsession` cookie jar and persists only TAURON-domain
+  `PHPSESSID` / `ASP.NET_SessionId` session cookies (never Keycloak OIDC cookies).
 - Restore and validate the stored session before any login. A GET validation that receives
   maintenance/503 HTML is treated as unavailable and keeps cookies; only an invalid/rejected
   session clears the store.

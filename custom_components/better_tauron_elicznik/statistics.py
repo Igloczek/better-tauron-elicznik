@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from datetime import date, datetime, timedelta, timezone
-from typing import Any
+from typing import Any, cast
 from zoneinfo import ZoneInfo
 
 from homeassistant.components.recorder import get_instance
@@ -37,6 +37,7 @@ from .parsing import balanced_datasets
 
 _LOGGER = logging.getLogger(__name__)
 WARSAW = ZoneInfo("Europe/Warsaw")
+_HISTORY_START = datetime(2010, 1, 1, tzinfo=timezone.utc)
 
 
 def _to_datetime(value: Any) -> datetime | None:
@@ -205,6 +206,35 @@ class StatisticsUpdater:
             return records[0]
         return None
 
+    async def _previous_record(
+        self, statistic_id: str, first_entry: HourlyEntry
+    ) -> dict[str, Any] | None:
+        """Return the newest statistics row strictly before the first entry's start."""
+        from homeassistant.components.recorder.statistics import statistics_during_period
+
+        try:
+            stats = await get_instance(self.hass).async_add_executor_job(
+                statistics_during_period,
+                self.hass,
+                _HISTORY_START,
+                self.get_time(first_entry),
+                [statistic_id],
+                "hour",
+                None,
+                {"state", "sum"},
+            )
+        except Exception:
+            return None
+        if not isinstance(stats, dict):
+            return None
+        records = stats.get(statistic_id)
+        if not isinstance(records, list):
+            return None
+        for record in reversed(records):
+            if isinstance(record, dict) and record.get("start") is not None:
+                return cast(dict[str, Any], record)
+        return None
+
     async def get_last_stats_date(self, statistic_id: str) -> datetime | None:
         record = await self._latest_record(statistic_id)
         if record is None:
@@ -280,14 +310,21 @@ class StatisticsUpdater:
             source = sources.get(info["data_source"])
             if source is None or not source.entries:
                 continue
-            latest = await self._latest_record(statistic_id)
             last_stats_time: datetime | None = None
             initial_sum = 0.0
-            if latest is not None:
-                last_stats_time = _to_datetime(latest.get("start"))
-                raw_sum = latest.get("sum")
-                if isinstance(raw_sum, (int, float)):
-                    initial_sum = float(raw_sum)
+            if start_date is not None:
+                previous = await self._previous_record(statistic_id, source.entries[0])
+                if previous is not None:
+                    raw_sum = previous.get("sum")
+                    if isinstance(raw_sum, (int, float)):
+                        initial_sum = float(raw_sum)
+            else:
+                latest = await self._latest_record(statistic_id)
+                if latest is not None:
+                    last_stats_time = _to_datetime(latest.get("start"))
+                    raw_sum = latest.get("sum")
+                    if isinstance(raw_sum, (int, float)):
+                        initial_sum = float(raw_sum)
             try:
                 await self.update_stats(
                     statistic_id,

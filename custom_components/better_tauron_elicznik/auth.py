@@ -53,6 +53,7 @@ REQUEST_TIMEOUT = 30
 LOGIN_TIMEOUT = 15
 _RATE_LIMIT_WORDS = ("przekroczono maksymalną liczbę logowań", "too many login", "too many attempts")
 _REDIRECT_STATUSES = {301, 302, 303, 307, 308}
+_SESSION_COOKIE_NAMES = frozenset({"phpsessid", "asp.net_sessionid"})
 
 
 def validate_trusted_url(raw: str, *, base: str | None = None) -> str:
@@ -233,8 +234,12 @@ class TauronAuth:
         cookies: dict[str, str] = {}
         for morsel in self.session.cookie_jar:
             domain = str(morsel["domain"] or "").lstrip(".").lower()
-            if domain == COOKIE_DOMAIN_SUFFIX or domain.endswith("." + COOKIE_DOMAIN_SUFFIX):
-                cookies[str(morsel.key)] = str(morsel.value)
+            key = str(morsel.key)
+            if (
+                key.lower() in _SESSION_COOKIE_NAMES
+                and (domain == COOKIE_DOMAIN_SUFFIX or domain.endswith("." + COOKIE_DOMAIN_SUFFIX))
+            ):
+                cookies[key] = str(morsel.value)
         await self._session_store.async_save_cookies(cookies)
         self._restored_cookies = dict(cookies)
         _LOGGER.debug("Stored %d session cookie(s)", len(cookies))

@@ -2,7 +2,7 @@
 
 Every open issue and pull request on upstream
 [PiotrMachowski/Home-Assistant-custom-components-Tauron-AMIplus](https://github.com/PiotrMachowski/Home-Assistant-custom-components-Tauron-AMIplus)
-on **2026-12-21**: 26 open issues and 8 open pull requests, plus 5 closed bugfix pull requests
+on **2026-12-21**: 26 open issues and 9 open pull requests, plus 5 closed bugfix pull requests
 reviewed as reference. Each item was read from the audit snapshot (description, comments,
 reactions, diffs) and classified against this fork's 0.1.0 code and the release gate in
 [RELEASING.md](RELEASING.md). Upstream is **read-only**: nothing is ever posted, pushed,
@@ -32,12 +32,12 @@ so their count is shown as `—`.
 | Status | Open issues | Open PRs | Closed PRs (reference) | Total |
 | --- | ---: | ---: | ---: | ---: |
 | fixed in fork | 17 | 5 | 5 | 27 |
-| mitigated | 2 | 0 | 0 | 2 |
+| mitigated | 2 | 1 | 0 | 3 |
 | deferred | 3 | 3 | 0 | 6 |
 | needs live data | 4 | 0 | 0 | 4 |
 | planned | 0 | 0 | 0 | 0 |
 | not planned | 0 | 0 | 0 | 0 |
-| **Total** | **26** | **8** | **5** | **39** |
+| **Total** | **26** | **9** | **5** | **40** |
 
 ## All items
 
@@ -77,6 +77,7 @@ so their count is shown as `—`.
 | [#304](https://github.com/PiotrMachowski/Home-Assistant-custom-components-Tauron-AMIplus/pull/304) | PR | Fix lost hour in statistics on autumn DST change | fixed in fork | Repeated local hour mapped to `fold=1`; ported with DST tests. | @afnbabfA | 0 |
 | [#305](https://github.com/PiotrMachowski/Home-Assistant-custom-components-Tauron-AMIplus/pull/305) | PR | Fix 29 February crash; stop logging session cookie values | fixed in fork | `one_year_before()` handles 29 Feb; logs never include cookie values, credentials or response bodies. | @afnbabfA | 0 |
 | [#306](https://github.com/PiotrMachowski/Home-Assistant-custom-components-Tauron-AMIplus/pull/306) | PR | Use the last complete day in daily sensors | fixed in fork | Daily sensors use the last complete day (up to 7 days; same day for consumption/generation when balanced) and fall back to yesterday. | @afnbabfA | 0 |
+| [#311](https://github.com/PiotrMachowski/Home-Assistant-custom-components-Tauron-AMIplus/pull/311) | PR | Don't block HA startup, cache eLicznik data across restarts | mitigated | Overlaps #299, #301, #305, #307 and #310: non-blocking setup, persistent cache/cut-off, HTTP timeouts, statistics pairing/error isolation, single options reload, no cookie/HTML logs, one reused session, balanced sensor pairing, `requests` removal and HTTP >= 500 abort are implemented and tested with fake eLicznik responses; failed-update retry backoff is not implemented (only login/rate-limit backoff); sensors keep last-known-good values as `stale` instead of `unavailable` by design. | @manwe-pl | 0 |
 | [#289](https://github.com/PiotrMachowski/Home-Assistant-custom-components-Tauron-AMIplus/pull/289) | closed PR | Remove deprecated `via_device` parameter from `device_info` | fixed in fork | Same fix implemented in this fork; upstream PR closed unmerged. | @skoczo | — |
 | [#265](https://github.com/PiotrMachowski/Home-Assistant-custom-components-Tauron-AMIplus/pull/265) | closed PR | G13 tariff not showing all zones | fixed in fork | Superseded by safe zone/name mapping and balanced fixes; upstream PR closed unmerged. | @bzyx | — |
 | [#257](https://github.com/PiotrMachowski/Home-Assistant-custom-components-Tauron-AMIplus/pull/257) | closed PR | Handle null `EC` values in balanced data | fixed in fork | Null/missing `EC` filtered in balanced data and statistics. | @grest | — |

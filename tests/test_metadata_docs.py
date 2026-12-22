@@ -145,7 +145,7 @@ def test_oss_config_and_playbook_contract() -> None:
     assert models["council"]["model"] == "opencode-go/muse-ember-1.1"
     assert models["verify"] == {
         "instanceId": "claudeAgent",
-        "model": "claude-opus-5-5",
+        "model": "claude-opus-5-6",
         "options": [{"id": "effort", "value": "medium"}],
     }
     assert (ROOT / "docs" / "FAQ.md").is_file()

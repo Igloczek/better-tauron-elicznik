@@ -16,3 +16,5 @@ council, keeping verification as a separate gate:
   lands.
 - This note is public project metadata only; it contains no credentials, tokens or private
   information.
+
+Follow-up, 2026-12-21: on the maintainer's request, verify moved from Claude Opus 5.5 to Claude Opus 5.6; primary, council and effort settings are unchanged.
